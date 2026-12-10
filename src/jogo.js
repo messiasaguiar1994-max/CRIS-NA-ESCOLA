@@ -68,7 +68,7 @@ function giraPara(a, alvoA, k) { let d = alvoA - a; while (d > Math.PI) d -= Mat
 let seguraAte = 0; // ms: fica parado até esse momento (gestos grandes)
 function anda(dt, agora) {
   let quer = 1;
-  if (parado > 0) { parado -= dt; quer = 0; if (paradaInfo && paradaInfo.olhar != null) rumo = giraPara(rumo, paradaInfo.olhar, Math.min(1, dt * 3)); }
+  if (parado > 0) { parado -= dt; quer = 0; } // nas paradas ele continua de frente para a câmera
   if (agora < seguraAte) quer = 0;
   if (fala.ativa && fala.paraNaFala) { quer = 0; rumo = giraPara(rumo, Math.atan2(camera.position.x - chris.position.x, camera.position.z - chris.position.z), Math.min(1, dt * 2.5)); }
   velAtual += (quer - velAtual) * Math.min(1, dt * (quer ? 2.2 : 4));
@@ -92,8 +92,8 @@ function anda(dt, agora) {
 }
 
 // ---------------- câmera (troca de ângulo sozinha; de frente quando ele fala)
-const MODOS = ['segue', 'frente', 'lado', 'alto', 'segue', 'frente', 'baixo'];
-let modo = 'segue', modoAte = 0, camPos = new THREE.Vector3(), camOlha = new THREE.Vector3(), camIni = false;
+const MODOS = ['frente'];
+let modo = 'frente', modoAte = 0, camPos = new THREE.Vector3(), camOlha = new THREE.Vector3(), camIni = false;
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 function candidata(m, out, olha) {
   const p = chris.position, f = new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)), s = new THREE.Vector3(f.z, 0, -f.x);
@@ -101,7 +101,7 @@ function candidata(m, out, olha) {
   const close = fala.ativa;
   switch (m) {
     case 'segue': out.copy(p).addScaledVector(f, -3.3).addScaledVector(s, .8 * lado); out.y = 1.85; olha.copy(p).addScaledVector(f, 1.6); olha.y = 1.25; break;
-    case 'frente': out.copy(p).addScaledVector(f, close ? 2.1 : 3.2).addScaledVector(s, .3 * lado); out.y = close ? 1.55 : 1.6; olha.copy(p); olha.y = close ? 1.3 : 1.05; break;
+    case 'frente': out.copy(p).addScaledVector(f, close ? 2.0 : 2.6).addScaledVector(s, .15 * lado); out.y = close ? 1.58 : 1.62; olha.copy(p); olha.y = close ? 1.38 : 1.25; break;
     case 'lado': out.copy(p).addScaledVector(s, 3.0 * lado).addScaledVector(f, .7); out.y = 1.4; olha.copy(p).addScaledVector(f, .3); olha.y = 1.1; break;
     case 'alto': out.copy(p).addScaledVector(f, -2.8).addScaledVector(s, 1.3 * lado); out.y = areaAtual === 'patio' ? 3.2 : 2.4; olha.copy(p).addScaledVector(f, .8); olha.y = .9; break;
     case 'baixo': if (areaAtual === 'sala') return candidata('frente', out, olha); out.copy(p).addScaledVector(f, 2.6).addScaledVector(s, .8 * lado); out.y = .45; olha.copy(p); olha.y = 1.35; break;
@@ -124,12 +124,12 @@ function livre(x, z) {
   for (const w of escola.paredes) if (cruza(px, pz, x, z, w[0], w[1], w[2], w[3])) return false;
   return true;
 }
-const ANGS = [0, .45, -.45, .9, -.9, 1.35, -1.35, 1.9, -1.9, 2.5, -2.5, Math.PI];
+const ANGS = [0, .25, -.25, .5, -.5, .75, -.75]; // sempre de frente (no máximo um pouco de lado)
 function ajustaPosicao(out) {
   const px = chris.position.x, pz = chris.position.z, ox = out.x - px, oz = out.z - pz;
-  for (const esc of [1, .8, .62]) for (const a of ANGS) {
+  for (const esc of [1, .85, .7, .58]) for (const a of ANGS) {
     const c = Math.cos(a), s = Math.sin(a), x = px + (ox * c - oz * s) * esc, z = pz + (ox * s + oz * c) * esc;
-    if (Math.hypot(x - px, z - pz) < 1.25) continue;
+    if (Math.hypot(x - px, z - pz) < 1.1) continue;
     if (livre(x, z)) { out.x = x; out.z = z; const ar = dentro(x, z); out.y = Math.min(ar.teto, out.y); return true; }
   }
   return false;
@@ -138,11 +138,11 @@ function atualizaCamera(dt, agora) {
   if (fala.ativa && modo !== 'frente' && modo !== 'baixo') { modo = 'frente'; modoAte = agora + 6000; }
   if (agora > modoAte) { modo = MODOS[Math.floor(Math.random() * MODOS.length)]; modoAte = agora + 7000 + Math.random() * 7000; }
   candidata(modo, v1, v2);
-  if (!ajustaPosicao(v1)) { candidata('alto', v1, v2); v1.x = chris.position.x - Math.sin(rumo) * 1.4; v1.z = chris.position.z - Math.cos(rumo) * 1.4; v1.y = 2.5; }
+  if (!ajustaPosicao(v1)) { v1.copy(camPos); } // sem lugar de frente agora (porta): a câmera espera onde está
   if (!camIni) { camPos.copy(v1); camOlha.copy(v2); camIni = true; }
   // se a câmera atual ficou atrás de uma parede, corta direto (sem atravessar)
   if (!livre(camPos.x, camPos.z)) camPos.copy(v1);
-  const k = Math.min(1, dt * (fala.ativa ? 2.2 : 1.6));
+  const k = Math.min(1, dt * 3.2);
   const nx = camPos.x + (v1.x - camPos.x) * k, nz = camPos.z + (v1.z - camPos.z) * k;
   if (livre(nx, nz)) { camPos.x = nx; camPos.z = nz; } else { camPos.x = v1.x; camPos.z = v1.z; }
   camPos.y += (v1.y - camPos.y) * k;
@@ -164,7 +164,7 @@ function mostraBilhete(it) {
   b.innerHTML = `<div class="fita"></div><div class="lin">${foto ? `<img class="av" src="${esc(foto)}" onerror="this.style.visibility='hidden'">` : '<div class="av vazio">🙂</div>'}<div class="tx"><b>${esc(it.nome)}</b>${txt ? `<span>${txt}</span>` : ''}</div>${img}</div>`;
   b.classList.add('vis');
 }
-function mostraResposta(t) { const r = $('resposta'); if (!t) { r.classList.remove('vis'); return; } r.textContent = t; r.classList.add('vis'); }
+function mostraResposta(t) { const r = $("resposta"); r.classList.remove("vis"); return; if (!t) { r.classList.remove('vis'); return; } r.textContent = t; r.classList.add('vis'); }
 
 // ---------------- som (música dos anos 80 feita no próprio jogo + voz)
 const som = criaSom();
@@ -216,7 +216,7 @@ function vozSintetica(t, fimReal, max = 20000) {
   setTimeout(fim, max);
 }
 function boca(dt) {
-  if (!corpo) return;
+  if (!corpo) return; corpo.estado.bocaAlvo = 0; return; // boca parada (fica mais natural neste modelo)
   if (!fala.ativa) { corpo.estado.bocaAlvo = 0; return; }
   if (analisador && !audio.paused && !falaVozSint) {
     analisador.getByteTimeDomainData(dadosAn); let s = 0; for (let i = 0; i < dadosAn.length; i++) { const v = (dadosAn[i] - 128) / 128; s += v * v; }
@@ -298,6 +298,17 @@ if (QS.get('u') || QS.get('usuario')) $('usu').value = limpaUsuario(QS.get('u') 
 if (QS.get('servidor')) { SERVIDOR = limpaUrl(QS.get('servidor')); $('srv').value = SERVIDOR; }
 if (QS.get('auto') === '1') setTimeout(() => iniciar(QS.get('teste') === '1'), 300);
 
+// bilhete acompanha a cabeça do Chris na tela
+const cabeca = new THREE.Vector3();
+function posBilhete() {
+  const b = $('bilhete'); if (!b.classList.contains('vis')) return;
+  cabeca.set(chris.position.x, 1.82, chris.position.z).project(camera);
+  const w = window.innerWidth, h = window.innerHeight, bw = b.offsetWidth, bh = b.offsetHeight;
+  let x = (cabeca.x * .5 + .5) * w, y = (-cabeca.y * .5 + .5) * h - 14;
+  const topo = 12 + bh; y = Math.max(topo, Math.min(h * .55, y));
+  x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, x));
+  b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px';
+}
 // ---------------- laço principal
 const relogio = new THREE.Clock();
 const VEL_DEBUG = Math.max(1, Math.min(4, Number(new URLSearchParams(location.search).get('vel')) || 1));
@@ -309,6 +320,7 @@ function quadro() {
   if (corpo) { boca(dt); corpo.update(dt); if (corpo.estado.velocidade > .3) som.passos(corpo.estado.fase); }
   for (const f of escola.animados) f(tTotal, dt);
   atualizaCamera(dt, agora);
+  posBilhete();
   renderer.render(cena, camera);
   requestAnimationFrame(quadro);
 }
