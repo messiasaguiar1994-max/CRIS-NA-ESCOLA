@@ -169,9 +169,10 @@ function mostraResposta(t) { const r = $("resposta"); r.classList.remove("vis");
 // ---------------- som (música dos anos 80 feita no próprio jogo + voz)
 const som = criaSom();
 const fala = { ativa: false, paraNaFala: false, item: null, inicio: 0, fim: 0 };
-const audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
+const audio = new Audio(); audio.preload = 'auto'; audio.volume = 1;
 let analisador = null, dadosAn = null;
 function ligaAnalisador() {
+  return; // a voz toca direto (passar pelo AudioContext deixava o som mudo em alguns celulares)
   if (analisador || !som.ctx) return;
   try { const src = som.ctx.createMediaElementSource(audio); analisador = som.ctx.createAnalyser(); analisador.fftSize = 512; dadosAn = new Uint8Array(analisador.fftSize); src.connect(analisador); analisador.connect(som.ctx.destination); } catch (e) { analisador = null; }
 }

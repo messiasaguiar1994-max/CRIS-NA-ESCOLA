@@ -309,8 +309,8 @@ io.on('connection', (s) => {
     clearInterval(testeTimer); testeTimer = null;
     if (teste) {
       if (live && Date.now() - ultimoEvento < 90e3) { s.emit('status', { texto: 'A live está ligada: no modo teste use só os botões', ok: true }); return; }
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira({ tipo: 'comentario', nome: n, texto: t }); };
-      setTimeout(tick, 1500); testeTimer = setInterval(tick, 16000);
+      const tick = () => { if (sessao.fila.length + sessao.prontos.length >= 2) return; const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira({ tipo: 'comentario', nome: n, texto: t }); };
+      sessao.fila = sessao.fila.filter(i => i.tipo === 'presente'); setTimeout(tick, 1500); testeTimer = setInterval(tick, 20000);
     } else if (usuario) conectar(String(usuario).replace(/^@/, '').trim().toLowerCase());
   });
   s.on('falou', ({ id } = {}) => { if (id && id === falando) { falando = null; sessao.ultimaFala = Date.now(); setTimeout(envia, 700); } });
