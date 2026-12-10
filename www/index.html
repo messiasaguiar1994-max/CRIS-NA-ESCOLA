@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Chris na Escola</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+#jogo{position:fixed;inset:0;display:block}
+#carregando{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);color:#fff;font:700 15px system-ui;text-shadow:0 1px 3px #000;z-index:3}
+/* bilhete com o comentário (papel de caderno com fita) */
+#bilhete{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;width:min(78vw,330px);transform:translate(-50%,-140%) rotate(-2deg);transition:transform .45s cubic-bezier(.2,1.4,.4,1);z-index:2;
+background:#fffdf3 repeating-linear-gradient(#fffdf3 0 21px,#b9d3ee 21px 22px);border-left:4px solid #e48b8b;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.45);padding:10px 12px 9px 14px}
+#bilhete.vis{transform:translate(-50%,0) rotate(-2deg)}
+#bilhete .fita{position:absolute;top:-10px;left:50%;width:70px;height:20px;margin-left:-35px;background:rgba(247,236,170,.85);transform:rotate(3deg)}
+#bilhete .lin{display:flex;align-items:center;gap:10px}
+#bilhete .av{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #2b2b2b;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:24px}
+#bilhete .tx{flex:1;min-width:0;color:#1f2a44;font:16px/1.25 "Comic Sans MS","Comic Neue","Segoe Print",cursive}
+#bilhete .tx b{display:block;font:800 14px system-ui;color:#b3261e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bilhete .tx span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#bilhete .gift{width:44px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+#bilhete .x{font:900 15px system-ui;color:#b3261e}
+/* balão de fala do Chris */
+#resposta{position:fixed;left:50%;bottom:calc(9% + env(safe-area-inset-bottom));width:min(86vw,380px);transform:translate(-50%,30px) scale(.9);opacity:0;transition:all .35s;z-index:2;
+background:#fff;color:#151515;border:3px solid #151515;border-radius:18px;padding:10px 14px;font:700 17px/1.3 system-ui,Arial;box-shadow:4px 5px 0 rgba(0,0,0,.35);text-align:center}
+#resposta::after{content:"";position:absolute;left:50%;top:-16px;margin-left:-10px;border:9px solid transparent;border-bottom:14px solid #151515}
+body.teste #resposta{bottom:calc(150px + env(safe-area-inset-bottom))}
+#resposta.vis{transform:translate(-50%,0) scale(1);opacity:1}
+/* lugar da escola */
+#lugar{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;background:#24473b;color:#f4f1e4;border:4px solid #8a6a40;border-radius:4px;padding:5px 10px;font:20px "Comic Sans MS","Segoe Print",cursive;opacity:0;transform:translateY(20px);transition:all .5s}
+#lugar.vis{opacity:1;transform:none}
+#estado{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;background:rgba(0,0,0,.72);color:#fff;padding:8px 14px;border-radius:12px;font:600 13px system-ui;max-width:80vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s}
+#estado.vis{opacity:1}#estado.ok{background:rgba(20,110,60,.85)}
+#engrenagem{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:18px;opacity:.35}
+#botoesTeste{position:fixed;left:50%;bottom:calc(60px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:none;gap:6px;flex-wrap:wrap;justify-content:center;width:94vw}
+#botoesTeste input{flex:1 1 100%;padding:8px;border-radius:8px;border:0;font-size:14px}
+#botoesTeste button{padding:8px 10px;border-radius:8px;border:0;background:#ffcf3f;font:800 13px system-ui}
+/* tela inicial */
+#inicio{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:linear-gradient(#24473b,#15291f)}
+#cartao{width:min(88vw,360px);background:#fffdf3 repeating-linear-gradient(#fffdf3 0 25px,#b9d3ee 25px 26px);border-left:5px solid #e48b8b;padding:22px 18px 18px 22px;border-radius:4px;box-shadow:0 12px 30px rgba(0,0,0,.6);transform:rotate(-1.2deg)}
+#cartao h1{margin:0;font:900 30px/1 Impact,"Arial Black",sans-serif;color:#b3261e;letter-spacing:1px;text-shadow:2px 2px 0 #ffcf3f}
+#cartao h2{margin:4px 0 16px;font:18px "Comic Sans MS","Segoe Print",cursive;color:#1f3b70}
+#cartao label{display:block;font:700 13px system-ui;color:#333;margin:10px 0 4px}
+#cartao input{width:100%;box-sizing:border-box;padding:11px;border:2px solid #1f2a44;border-radius:8px;font:16px system-ui;background:#fff}
+#cartao button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:10px;font:900 16px system-ui;cursor:pointer}
+#btnLive{background:#b3261e;color:#fff;box-shadow:0 4px 0 #6d140f}
+#btnTeste{background:#ffcf3f;color:#222;box-shadow:0 4px 0 #b08a14}
+#btnConfig{background:none!important;color:#1f3b70;font:700 13px system-ui!important;padding:8px!important;text-decoration:underline}
+#config{display:none}#srvOk{font:12px system-ui;color:#1f3b70;margin-top:6px;min-height:14px}
+#aviso{color:#b3261e;font:700 13px system-ui;margin-top:6px;min-height:14px}
+#btnSalvarSrv{background:#1f3b70;color:#fff}
+</style></head>
+<body>
+<canvas id="jogo"></canvas>
+<div id="carregando">Carregando a escola…</div>
+<div id="bilhete"></div>
+<div id="resposta"></div>
+<div id="lugar"></div>
+<div id="estado"></div>
+<button id="engrenagem" title="Configurações">⚙</button>
+<div id="botoesTeste"><input id="tTexto" placeholder="Escreva um comentário de teste"><button id="tComentario">Comentar</button><button id="tPresente">Presente pequeno</button><button id="tGrande">Presente grande</button></div>
+<div id="inicio"><div id="cartao">
+  <h1>CHRIS NA ESCOLA</h1><h2>corredores de 1984 · ao vivo</h2>
+  <label for="usu">@ do TikTok que vai fazer a live</label>
+  <input id="usu" placeholder="seu_arroba" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div id="aviso"></div>
+  <button id="btnLive">▶ CONECTAR NA LIVE</button>
+  <button id="btnTeste">MODO TESTE</button>
+  <button id="btnConfig">Configurações (endereço do servidor)</button>
+  <div id="config"><label for="srv">Endereço do servidor (Render)</label><input id="srv" placeholder="https://chris-na-escola.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnSalvarSrv">Salvar e testar</button><div id="srvOk"></div></div>
+</div></div>
+<script src="config.js"></script>
+<script src="lib/socket.io.min.js"></script>
+<script src="jogo.bundle.js"></script>
+</body></html>

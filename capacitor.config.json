@@ -1,0 +1,6 @@
+{
+  "appId": "com.chrisnaescola.app",
+  "appName": "Chris na Escola",
+  "webDir": "www",
+  "android": { "allowMixedContent": true }
+}

@@ -1,0 +1,21 @@
+# Servidor do Chris na Escola no Render (plano grátis)
+services:
+  - type: web
+    name: chris-na-escola
+    runtime: node
+    plan: free
+    rootDir: servidor
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /status
+    envVars:
+      - key: EULER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: FISH_API_KEY
+        sync: false
+      - key: FISH_VOICE_ID
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
