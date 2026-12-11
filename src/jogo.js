@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { criaAnimador } from './animador.js';
+import { criaNPCs, poeMochila } from './npcs.js';
 import { criaEscola } from './escola.js';
 import * as T from './texturas.js';
 import { criaSom } from './som.js';
@@ -48,13 +49,24 @@ const chris = new THREE.Group(); cena.add(chris);
 let corpo = null; // animador do Chris (Mixamo)
 const sombra = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: T.sombra(), transparent: true, depthWrite: false }));
 sombra.rotation.x = -Math.PI / 2; sombra.position.y = .015; chris.add(sombra);
-new GLTFLoader().load('modelos/chris.glb', (g) => {
+let npcs = null;
+const carregador = new GLTFLoader();
+const carrega = (u) => new Promise((ok, erro) => carregador.load(u, ok, undefined, erro));
+carrega('modelos/chris.glb').then(async (g) => {
+  const gChrisLimpo = { scene: g.scene.clone(true), animations: g.animations }; // cópia parada (molde para os alunos)
   const m = g.scene;
   m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.roughness = .8; o.material.envMapIntensity = .55; } } });
-  corpo = criaAnimador(g); chris.add(m);
+  corpo = criaAnimador(g);
+  const [mo1, mo2] = await Promise.all([carrega('modelos/mochila.glb').catch(() => null), carrega('modelos/mochila2.glb').catch(() => null)]);
+  if (mo1) poeMochila(m, mo1.scene, { altura: .42 });
+  chris.add(m);
   $('carregando').style.display = 'none';
-}, (p) => { if (p.total) $('carregando').textContent = 'Carregando a escola… ' + Math.round(p.loaded / p.total * 100) + '%'; },
-(e) => { $('carregando').textContent = 'Não consegui abrir o personagem: ' + e.message; });
+  // alunos (carregam depois, sem travar o começo)
+  try {
+    const gA = await carrega('modelos/aluno.glb');
+    npcs = criaNPCs(cena, gA, gChrisLimpo, [mo1, mo2].filter(Boolean).map((x) => x.scene));
+  } catch (e) { console.warn('alunos', e); }
+}).catch((e) => { $('carregando').textContent = 'Não consegui abrir o personagem: ' + e.message; });
 
 // ---------------- caminhada pela escola
 const P = escola.percurso;
@@ -131,6 +143,8 @@ function ajustaPosicao(out) {
   return false;
 }
 function atualizaCamera(dt, agora) {
+  if (window.__camSegue) { const [a, d, h] = window.__camSegue, r = rumo + a, p = chris.position; camera.position.set(p.x + Math.sin(r) * d, h, p.z + Math.cos(r) * d); camera.lookAt(p.x, 1.1, p.z); return; }
+  if (window.__camFixa) { const c = window.__camFixa; camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); return; }
   if (fala.ativa && modo !== 'frente' && modo !== 'baixo') { modo = 'frente'; modoAte = agora + 6000; }
   if (agora > modoAte) { modo = MODOS[Math.floor(Math.random() * MODOS.length)]; modoAte = agora + 7000 + Math.random() * 7000; }
   candidata(modo, v1, v2);
@@ -343,6 +357,7 @@ function quadro() {
   anda(dt);
   proximaFala();
   if (corpo) corpo.update(dt);
+  if (npcs) npcs.update(dt, areaAtual, chris.position);
   atualizaCreme();
   for (const f of escola.animados) f(tTotal, dt);
   atualizaCamera(dt, agora);
@@ -351,4 +366,4 @@ function quadro() {
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
-window.__chris = { chris, camera, fila, recebe, escola, get corpo() { return corpo; }, set modo(m) { modo = m; modoAte = performance.now() + 1e9; }, pula(i) { chris.position.set(P[i][0], 0, P[i][1]); alvo = (i + 1) % P.length; camIni = false; areaAtual = escola.areaDe(P[i][0], P[i][1]); } };
+window.__chris = { chris, camera, fila, recebe, escola, get npcs() { return npcs; }, get corpo() { return corpo; }, set modo(m) { modo = m; modoAte = performance.now() + 1e9; }, pula(i) { chris.position.set(P[i][0], 0, P[i][1]); alvo = (i + 1) % P.length; camIni = false; areaAtual = escola.areaDe(P[i][0], P[i][1]); } };
