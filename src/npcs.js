@@ -60,13 +60,13 @@ export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null) {
       else if (/Mesh-0-0_0\.1_0_0$|part1-Model-0-Mesh-0-0_1_0_0$/.test(nm)) { m.material = m.material.clone(); m.material.color.setRGB(...cPel); }
       else if (/Mesh-1-1_0\.1_0_0\.002$|7_part2-Model-0-Mesh-1-0_1_0_0\.002$/.test(nm)) m.visible = oculos;
     });
-    const p0 = pos || rota[0]; o.position.set(p0[0], 0, p0[1]); o.rotation.y = rota ? Math.atan2(rota[1][0] - rota[0][0], rota[1][1] - rota[0][1]) : rot; cena.add(o);
+    const p0 = pos || rota[0]; o.position.set(p0[0], 0, p0[1]); o.updateMatrixWorld(true); o.userData.y0 = -new THREE.Box3().setFromObject(o, true).min.y; o.position.y = o.userData.y0; o.rotation.y = rota ? Math.atan2(rota[1][0] - rota[0][0], rota[1][1] - rota[0][1]) : rot; cena.add(o);
     if (comMochila && mochilas.length) poeMochila(o, sorteia(mochilas));
     const mixer = new THREE.AnimationMixer(o);
     const nomeAnim = anim || (tipo === 'anda' ? sorteia(['andar1', 'andar2']) : tipo === 'sentado' ? 'sentado' : 'parado');
     const a = mixer.clipAction(clip[nomeAnim]); a.play(); a.time = Math.random() * clip[nomeAnim].duration;
     const npc = { o, mixer, tipo, area, rota, alvo: 1, vel: (velBase[nomeAnim] || 1.4) * h / 1.62, conversa: 0, acao: a };
-    if (rota) { o.position.set(rota[0][0], 0, rota[0][1]); }
+    if (rota) { o.position.set(rota[0][0], o.userData.y0 || 0, rota[0][1]); }
     lista.push(npc); return npc;
   }
   // ---- corredor: andando para lá e para cá, e dois conversando nos armários
@@ -92,7 +92,7 @@ export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null) {
     const clipZ = { andar: converteClip(alvoZ, fonte, gChris.animations.find((a) => a.name === 'andar1'), 24), swing: gZel.animations.find((a) => a.name === 'swing') };
     for (const [area, rota] of [['corredor', [[-16, -.4], [16, -.4], [16, .4], [-16, .4]]], ['patio', [[23, 9], [38, 9], [38, -2], [23, -2]]]]) {
       const o = SkeletonUtils.clone(mz); o.scale.multiplyScalar(1.78 / altZ); o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
-      o.position.set(rota[0][0], 0, rota[0][1]); cena.add(o);
+      o.position.set(rota[0][0], 0, rota[0][1]); o.updateMatrixWorld(true); o.position.y = -new THREE.Box3().setFromObject(o, true).min.y; cena.add(o);
       const mixer = new THREE.AnimationMixer(o); const a = mixer.clipAction(clipZ.andar); a.play();
       lista.push({ o, mixer, tipo: 'zelador', area, rota, alvo: 1, vel: 1.41 * 1.78 / 1.62 * .8, acao: a, clips: clipZ, danca: 0, proxDanca: 15 + Math.random() * 20 });
     }

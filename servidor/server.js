@@ -197,7 +197,10 @@ async function gera() {
       sessao.recentes.push(texto); if (sessao.recentes.length > 10) sessao.recentes.shift();
       if (gesto === 'danca') { if (Date.now() - sessao.ultimaDanca < 45e3) gesto = 'comemorar'; else sessao.ultimaDanca = Date.now(); }
       const audio = await voz(texto);
-      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio });
+      // torta: antes ele começa a dar boas-vindas e é interrompido no meio da frase
+      let resposta0 = '', audio0 = '';
+      if (it.acao === 'torta') { const n = limpaNome(it.nome); resposta0 = sorteia([`Oi, ${n}! Seja bem-vindo! Como você está? Tudo bem com você?`, `E aí, ${n}! Que bom te ver aqui na escola! Como foi o seu dia?`, `Olha só, ${n}! Seja muito bem-vindo! Como você está hoje?`]); audio0 = await voz(resposta0, true); }
+      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio, resposta0, audio0 });
       console.log('Chris:', texto, gesto ? '[' + gesto + ']' : '');
       envia();
     }

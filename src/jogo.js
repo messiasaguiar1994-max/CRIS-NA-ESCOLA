@@ -223,12 +223,34 @@ function sujaRosto() {
 function limpaRosto() { for (const m of cremes) m.parent && m.parent.remove(m); cremes = []; }
 function atualizaCreme() { if (!cremes.length) return; const falta = cremeAte - performance.now(); if (falta < 1500) cremeMat.opacity = Math.max(0, falta / 1500); if (falta <= 0) limpaRosto(); }
 
+// ----- cena da torta: ele começa a dar boas-vindas, é interrompido pela torta, cai, levanta e reclama
+const audio0 = new Audio(); audio0.preload = 'auto';
+function cenaTorta(it, depois) {
+  corpo.falar();
+  let disparou = false;
+  const dispara = () => {
+    if (disparou) return; disparou = true;
+    jogaTorta(() => {
+      try { audio0.pause(); } catch { } try { speechSynthesis.cancel(); } catch { }
+      som.cenaTorta(true); corpo.torta(() => { setTimeout(() => { som.cenaTorta(false); depois(); }, 400); });
+    });
+  };
+  // a torta sai no meio da frase (sem esperar ele terminar)
+  if (it.audio0) {
+    audio0.src = urlServ(it.audio0);
+    audio0.ontimeupdate = () => { if (audio0.duration && audio0.currentTime > Math.min(1.7, audio0.duration * .5)) dispara(); };
+    audio0.onended = dispara; audio0.onerror = dispara;
+    audio0.play().catch(() => setTimeout(dispara, 400));
+  } else if (it.resposta0) { try { const u = new SpeechSynthesisUtterance(it.resposta0); u.lang = 'pt-BR'; speechSynthesis.speak(u); } catch { } setTimeout(dispara, 1600); }
+  else setTimeout(dispara, 300);
+  setTimeout(dispara, 4000); // garantia
+}
 function tocaFala(it) {
   fala.ativa = true; fala.item = it; fala.inicio = performance.now();
   mostraBilhete(it); mostraResposta('');
   let comVoz = true;
   if (corpo) {
-    if (it.acao === 'torta') { comVoz = false; jogaTorta(() => { corpo.torta(); falaAgora(); }); }
+    if (it.acao === 'torta') { comVoz = false; cenaTorta(it, falaAgora); }
     else if (it.acao === 'rosa') corpo.dancar(9);
     else if (it.tipo === 'presente') corpo.estrela();
     else if (it.tipo === 'comentario') { if (it.gesto === 'susto') corpo.guarda(); else if (it.gesto === 'danca') corpo.dancar(6); else corpo.falar(); }

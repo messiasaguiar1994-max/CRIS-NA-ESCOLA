@@ -66,7 +66,15 @@ export function criaSom() {
   };
   // torta voando e caindo na cara
   s.zum = () => { if (!s.ligado) return; const t = s.ctx.currentTime, o = s.ctx.createOscillator(), g = s.ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(250, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .15); g.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(g); g.connect(s.master); o.start(t); o.stop(t + .6); };
+  // sons da torta (arquivos opcionais: sons/torta.mp3 e sons/musica_torta.mp3)
+  const sTorta = new Audio('sons/torta.mp3'), mTorta = new Audio('sons/musica_torta.mp3'); sTorta.preload = mTorta.preload = 'auto'; mTorta.loop = true; mTorta.volume = .55;
+  let temSomTorta = true, temMusicaTorta = true; sTorta.onerror = () => { temSomTorta = false; }; mTorta.onerror = () => { temMusicaTorta = false; };
+  s.cenaTorta = (liga) => {
+    if (liga) { if (s.trilha) s.trilha.pause(); if (temMusicaTorta) { mTorta.currentTime = 0; mTorta.play().catch(() => {}); } }
+    else { mTorta.pause(); if (s.trilha) s.trilha.play().catch(() => {}); }
+  };
   s.splat = () => {
+    if (temSomTorta) { try { sTorta.currentTime = 0; sTorta.play().then(() => {}).catch(() => { temSomTorta = false; s.splat(); }); return; } catch { } }
     if (!s.ligado) return;
     const t = s.ctx.currentTime, b = s.ctx.createBuffer(1, s.ctx.sampleRate * .35, s.ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
