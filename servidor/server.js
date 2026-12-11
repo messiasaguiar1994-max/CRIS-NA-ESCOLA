@@ -92,7 +92,9 @@ function tiraGesto(t) {
 function semPresente(t) {
   return String(t || '')
     .replace(/\bpresentes?\b/gi, (m) => (m.endsWith('s') ? 'mimos' : 'carinho'))
-    .replace(/\b(rosas?|roses?|capivaras?|gal[aá]xias?|universos?|le[aã]o)\b/gi, 'carinho');
+    .replace(/\bpresentinhos?\b/gi, 'carinho')
+    .replace(/\bfinger\s*hearts?\b/gi, 'carinho')
+    .replace(/\b(rosas?|roses?|capivaras?|gal[aá]xias?|universos?|le[aã]o|tiktok\s*gifts?)\b/gi, 'carinho');
 }
 
 async function respostaIA(it) {
