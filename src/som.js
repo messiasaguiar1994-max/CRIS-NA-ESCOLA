@@ -1,6 +1,6 @@
 // Música estilo anos 80 feita na hora (sem arquivo de música), passos e o sinal da escola.
 export function criaSom() {
-  const s = { ctx: null, master: null, musica: null, volMusica: .16, ligado: false };
+  const s = { ctx: null, master: null, musica: null, volMusica: .16, ligado: false, trilha: null, volTrilha: .3 };
   let ultimoPasso = 0;
   s.liga = () => {
     if (s.ligado) { s.ctx?.resume?.(); return; }
@@ -8,10 +8,14 @@ export function criaSom() {
       const C = window.AudioContext || window.webkitAudioContext; s.ctx = new C();
       s.master = s.ctx.createGain(); s.master.gain.value = 1; s.master.connect(s.ctx.destination);
       s.musica = s.ctx.createGain(); s.musica.gain.value = s.volMusica; s.musica.connect(s.master);
-      s.ligado = true; tocaMusica();
+      s.ligado = true;
+      // trilha de fundo (parte 2 do Tio Julius), em volta, baixinha
+      s.trilha = new Audio('sons/trilha2.mp3'); s.trilha.loop = true; s.trilha.volume = s.volTrilha; s.trilha.play().catch(() => {});
     } catch { }
   };
-  s.abaixa = (sim) => { if (!s.musica) return; const t = s.ctx.currentTime; s.musica.gain.cancelScheduledValues(t); s.musica.gain.linearRampToValueAtTime(sim ? s.volMusica * .35 : s.volMusica, t + .4); };
+  s.abaixa = (sim) => {
+    if (s.trilha) { const alvo = sim ? s.volTrilha * .45 : s.volTrilha; const v0 = s.trilha.volume, t0 = performance.now(); const passo = () => { const k = Math.min(1, (performance.now() - t0) / 400); s.trilha.volume = v0 + (alvo - v0) * k; if (k < 1) requestAnimationFrame(passo); }; passo(); }
+    if (!s.musica) return; const t = s.ctx.currentTime; s.musica.gain.cancelScheduledValues(t); s.musica.gain.linearRampToValueAtTime(sim ? s.volMusica * .35 : s.volMusica, t + .4); };
   // ---- música: synth-pop tranquilo (Lá menor, Fá, Dó, Sol), 100 bpm
   const ACORDES = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
   const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -58,6 +62,15 @@ export function criaSom() {
     const t = s.ctx.currentTime, b = s.ctx.createBuffer(1, s.ctx.sampleRate * .06, s.ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
     const n = s.ctx.createBufferSource(); n.buffer = b; const f = s.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 300; const g = s.ctx.createGain(); g.gain.value = .12;
+    n.connect(f); f.connect(g); g.connect(s.master); n.start(t);
+  };
+  // torta voando e caindo na cara
+  s.zum = () => { if (!s.ligado) return; const t = s.ctx.currentTime, o = s.ctx.createOscillator(), g = s.ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(250, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .15); g.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(g); g.connect(s.master); o.start(t); o.stop(t + .6); };
+  s.splat = () => {
+    if (!s.ligado) return;
+    const t = s.ctx.currentTime, b = s.ctx.createBuffer(1, s.ctx.sampleRate * .35, s.ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
+    const n = s.ctx.createBufferSource(); n.buffer = b; const f = s.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(300, t + .3); const g = s.ctx.createGain(); g.gain.value = .9;
     n.connect(f); f.connect(g); g.connect(s.master); n.start(t);
   };
   // sinal da escola (campainha)

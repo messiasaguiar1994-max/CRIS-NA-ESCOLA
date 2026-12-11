@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { criaCorpo } from './corpo.js';
+import { criaAnimador } from './animador.js';
 import { criaEscola } from './escola.js';
 import * as T from './texturas.js';
 import { criaSom } from './som.js';
@@ -45,46 +45,37 @@ window.addEventListener('resize', ajustaTamanho); ajustaTamanho();
 
 // ---------------- o Chris
 const chris = new THREE.Group(); cena.add(chris);
-let corpo = null;
+let corpo = null; // animador do Chris (Mixamo)
 const sombra = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: T.sombra(), transparent: true, depthWrite: false }));
 sombra.rotation.x = -Math.PI / 2; sombra.position.y = .015; chris.add(sombra);
 new GLTFLoader().load('modelos/chris.glb', (g) => {
   const m = g.scene;
   m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.roughness = .8; o.material.envMapIntensity = .55; } } });
-  chris.add(m); corpo = criaCorpo(m);
+  corpo = criaAnimador(g); chris.add(m);
   $('carregando').style.display = 'none';
 }, (p) => { if (p.total) $('carregando').textContent = 'Carregando a escola… ' + Math.round(p.loaded / p.total * 100) + '%'; },
 (e) => { $('carregando').textContent = 'Não consegui abrir o personagem: ' + e.message; });
 
 // ---------------- caminhada pela escola
 const P = escola.percurso;
-let alvo = 1, parado = 0, paradaInfo = null, rumo = 0, velAtual = 0;
+let alvo = 1, rumo = 0;
 chris.position.set(P[0][0], 0, P[0][1]);
 let areaAtual = 'corredor';
-const VEL = 1.15;
 function anguloPara(dx, dz) { return Math.atan2(dx, dz); }
 function giraPara(a, alvoA, k) { let d = alvoA - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
-// o Chris para quando: chegou numa parada, está dançando/comemorando, ou está falando de frente (às vezes)
-let seguraAte = 0; // ms: fica parado até esse momento (gestos grandes)
-function anda(dt, agora) {
-  let quer = 1;
-  if (parado > 0) { parado -= dt; quer = 0; } // nas paradas ele continua de frente para a câmera
-  if (agora < seguraAte) quer = 0;
-  if (fala.ativa && fala.paraNaFala) { quer = 0; rumo = giraPara(rumo, Math.atan2(camera.position.x - chris.position.x, camera.position.z - chris.position.z), Math.min(1, dt * 2.5)); }
-  velAtual += (quer - velAtual) * Math.min(1, dt * (quer ? 2.2 : 4));
-  if (corpo) corpo.estado.velocidade = Math.max(0, Math.min(1, velAtual));
-  if (velAtual > .02 && parado <= 0) {
+function anda(dt) {
+  if (!corpo) return;
+  if (!corpo.andando) {
+    // parado (conversando, dançando, levando torta): fica de frente para a câmera
+    rumo = giraPara(rumo, Math.atan2(camera.position.x - chris.position.x, camera.position.z - chris.position.z), Math.min(1, dt * (corpo.est.modo === 'torta' || corpo.est.modo === 'levantar' ? .6 : 3)));
+  } else {
     const [tx, tz] = P[alvo];
     const dx = tx - chris.position.x, dz = tz - chris.position.z, d = Math.hypot(dx, dz);
     const ang = anguloPara(dx, dz);
-    rumo = giraPara(rumo, ang, Math.min(1, dt * 4.5));
-    const passo = Math.min(d, VEL * velAtual * dt * Math.max(.25, Math.cos(Math.min(1.4, Math.abs(giraPara(0, ang - rumo, 1))))));
+    rumo = giraPara(rumo, ang, Math.min(1, dt * 3.5));
+    const passo = Math.min(d, corpo.est.vel * dt * Math.max(.3, Math.cos(Math.min(1.4, Math.abs(giraPara(0, ang - rumo, 1))))));
     chris.position.x += Math.sin(rumo) * passo; chris.position.z += Math.cos(rumo) * passo;
-    if (d < .25) {
-      const info = P[alvo][2];
-      if (info && !fala.ativa) { parado = info.seg; paradaInfo = info; if (info.gesto && corpo) corpo.gesto(info.gesto); }
-      alvo = (alvo + 1) % P.length;
-    }
+    if (d < .3) alvo = (alvo + 1) % P.length;
   }
   chris.rotation.y = rumo;
   const a = escola.areaDe(chris.position.x, chris.position.z);
@@ -95,13 +86,18 @@ function anda(dt, agora) {
 const MODOS = ['frente'];
 let modo = 'frente', modoAte = 0, camPos = new THREE.Vector3(), camOlha = new THREE.Vector3(), camIni = false;
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+const _cab = new THREE.Vector3(); let _chSuave = 1.5;
+function alturaCabeca() { // altura da cabeça (segue quando ele cai e levanta)
+  if (corpo && corpo.cabeca) { corpo.cabeca.getWorldPosition(_cab); _chSuave += (_cab.y - _chSuave) * .15; }
+  return _chSuave;
+}
 function candidata(m, out, olha) {
   const p = chris.position, f = new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)), s = new THREE.Vector3(f.z, 0, -f.x);
   const lado = (Math.floor(performance.now() / 20000) % 2) ? 1 : -1;
   const close = fala.ativa;
   switch (m) {
     case 'segue': out.copy(p).addScaledVector(f, -3.3).addScaledVector(s, .8 * lado); out.y = 1.85; olha.copy(p).addScaledVector(f, 1.6); olha.y = 1.25; break;
-    case 'frente': out.copy(p).addScaledVector(f, close ? 2.0 : 2.6).addScaledVector(s, .15 * lado); out.y = close ? 1.58 : 1.62; olha.copy(p); olha.y = close ? 1.38 : 1.25; break;
+    case 'frente': { const ch = alturaCabeca(); const caido = ch < 1.1; out.copy(p).addScaledVector(f, caido ? 2.8 : close ? 2.0 : 2.6).addScaledVector(s, .15 * lado); out.y = caido ? Math.max(.8, ch + .45) : ch + (close ? .03 : .07); olha.copy(p); olha.y = caido ? Math.max(.25, ch - .1) : ch - (close ? .2 : .37); break; }
     case 'lado': out.copy(p).addScaledVector(s, 3.0 * lado).addScaledVector(f, .7); out.y = 1.4; olha.copy(p).addScaledVector(f, .3); olha.y = 1.1; break;
     case 'alto': out.copy(p).addScaledVector(f, -2.8).addScaledVector(s, 1.3 * lado); out.y = areaAtual === 'patio' ? 3.2 : 2.4; olha.copy(p).addScaledVector(f, .8); olha.y = .9; break;
     case 'baixo': if (areaAtual === 'sala') return candidata('frente', out, olha); out.copy(p).addScaledVector(f, 2.6).addScaledVector(s, .8 * lado); out.y = .45; olha.copy(p); olha.y = 1.35; break;
@@ -177,36 +173,73 @@ function ligaAnalisador() {
   try { const src = som.ctx.createMediaElementSource(audio); analisador = som.ctx.createAnalyser(); analisador.fftSize = 512; dadosAn = new Uint8Array(analisador.fftSize); src.connect(analisador); analisador.connect(som.ctx.destination); } catch (e) { analisador = null; }
 }
 let falaVozSint = false;
-const GESTO_GRANDE = { danca: 3800, comemorar: 2600, susto: 1600 };
+// ----- torta na cara
+const cremeMat = new THREE.MeshLambertMaterial({ color: 0xfffaf0, emissive: 0x222018, transparent: true });
+let cremes = [], cremeAte = 0;
+function jogaTorta(aoAcertar) {
+  const torta = new THREE.Group();
+  const prato = new THREE.Mesh(new THREE.CylinderGeometry(.13, .11, .03, 20), new THREE.MeshLambertMaterial({ color: 0xc9c9c9 }));
+  const massa = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .04, 20), new THREE.MeshLambertMaterial({ color: 0xd9a35b })); massa.position.y = .03;
+  const creme = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), cremeMat); creme.scale.y = .5; creme.position.y = .05;
+  const cereja = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), new THREE.MeshLambertMaterial({ color: 0xc0102a })); cereja.position.y = .11;
+  torta.add(prato, massa, creme, cereja); cena.add(torta);
+  const ini = camera.position.clone().add(new THREE.Vector3(0, -.25, 0)), t0 = performance.now();
+  const alvo = () => { const c = new THREE.Vector3(); (corpo.cabeca || chris).getWorldPosition(c); c.y += .08; c.x += Math.sin(rumo) * .12; c.z += Math.cos(rumo) * .12; return c; };
+  som.zum();
+  const voa = () => {
+    const k = Math.min(1, (performance.now() - t0) / 550), fim = alvo();
+    torta.position.lerpVectors(ini, fim, k); torta.position.y += Math.sin(k * Math.PI) * .25;
+    torta.lookAt(fim); torta.rotateX(Math.PI / 2 * k); // vira a parte do creme para o rosto
+    if (k < 1) return requestAnimationFrame(voa);
+    cena.remove(torta); sujaRosto(); som.splat(); aoAcertar && aoAcertar();
+  };
+  voa();
+}
+function sujaRosto() {
+  limpaRosto(); if (!corpo.cabeca) return;
+  const c = new THREE.Vector3(); corpo.cabeca.getWorldPosition(c);
+  const f = new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)), l = new THREE.Vector3(f.z, 0, -f.x);
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.022 + Math.random() * .022, 10, 8), cremeMat);
+    m.position.copy(c).addScaledVector(f, .095 + Math.random() * .015).addScaledVector(l, (Math.random() - .5) * .11); m.position.y += .04 + Math.random() * .11;
+    m.scale.set(1, 1, .45); m.lookAt(m.position.clone().add(f)); cena.add(m); corpo.cabeca.attach(m); cremes.push(m);
+  }
+  cremeMat.opacity = 1; cremeAte = performance.now() + 12000;
+}
+function limpaRosto() { for (const m of cremes) m.parent && m.parent.remove(m); cremes = []; }
+function atualizaCreme() { if (!cremes.length) return; const falta = cremeAte - performance.now(); if (falta < 1500) cremeMat.opacity = Math.max(0, falta / 1500); if (falta <= 0) limpaRosto(); }
+
 function tocaFala(it) {
   fala.ativa = true; fala.item = it; fala.inicio = performance.now();
-  fala.paraNaFala = it.tipo === 'presente' || Math.random() < .35;
-  mostraBilhete(it); mostraResposta(it.resposta);
+  mostraBilhete(it); mostraResposta('');
+  let comVoz = true;
   if (corpo) {
-    const g = it.gesto || (it.tipo === 'presente' ? (it.valor >= 30 ? 'danca' : 'comemorar') : it.tipo === 'chegada' ? 'acenar' : 'falar');
-    corpo.gesto(g);
-    if (GESTO_GRANDE[g]) seguraAte = performance.now() + GESTO_GRANDE[g];
-    if (g !== 'falar') setTimeout(() => { if (fala.ativa && corpo) corpo.gesto('falar'); }, (GESTO_GRANDE[g] || 1800));
+    if (it.acao === 'torta') { comVoz = false; jogaTorta(() => { corpo.torta(); falaAgora(); }); }
+    else if (it.acao === 'rosa') corpo.dancar(9);
+    else if (it.tipo === 'presente') corpo.estrela();
+    else if (it.tipo === 'comentario') { if (it.gesto === 'susto') corpo.guarda(); else if (it.gesto === 'danca') corpo.dancar(6); else corpo.falar(); }
+    // monólogo e boas-vindas: ele continua andando enquanto fala
   }
   som.abaixa(true);
   const termina = () => {
     if (!fala.ativa || fala.item !== it) return;
     fala.ativa = false; falaVozSint = false; som.abaixa(false);
-    if (corpo) { corpo.estado.bocaAlvo = 0; if (corpo.estado.gesto === 'falar') corpo.gesto('olhar'); }
-    setTimeout(() => { if (!fala.ativa) { mostraResposta(''); mostraBilhete(null); } }, 1600);
+    if (corpo) corpo.pararDeFalar();
+    setTimeout(() => { if (!fala.ativa) mostraBilhete(null); }, 1600);
     rede.terminou(it);
   };
   const porTexto = Math.min(20000, 1500 + (it.resposta || '').length * 70);
-  if (it.audio) {
-    ligaAnalisador();
-    audio.src = urlServ(it.audio); audio.onended = termina; audio.onerror = () => { vozSintetica(it.resposta, termina); };
-    audio.play().catch(() => vozSintetica(it.resposta, termina));
-    setTimeout(termina, 45000);
-  } else vozSintetica(it.resposta, termina, porTexto);
+  function falaAgora() {
+    if (it.audio) {
+      audio.src = urlServ(it.audio); audio.onended = termina; audio.onerror = () => { vozSintetica(it.resposta, termina); };
+      audio.play().catch(() => vozSintetica(it.resposta, termina));
+      setTimeout(termina, 45000);
+    } else vozSintetica(it.resposta, termina, porTexto);
+  }
+  if (comVoz) falaAgora();
 }
 function vozSintetica(t, fimReal, max = 20000) {
   falaVozSint = true;
-  // o balão fica na tela pelo menos o tempo de ler, mesmo se o celular não tiver voz
   const ini = performance.now(), minimo = 1500 + String(t || '').length * 60;
   const fim = () => { const falta = minimo - (performance.now() - ini); if (falta > 0) setTimeout(fimReal, falta); else fimReal(); };
   try {
@@ -215,16 +248,6 @@ function vozSintetica(t, fimReal, max = 20000) {
     u.onend = fim; u.onerror = fim; speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch { }
   setTimeout(fim, max);
-}
-function boca(dt) {
-  if (!corpo) return; corpo.estado.bocaAlvo = 0; return; // boca parada (fica mais natural neste modelo)
-  if (!fala.ativa) { corpo.estado.bocaAlvo = 0; return; }
-  if (analisador && !audio.paused && !falaVozSint) {
-    analisador.getByteTimeDomainData(dadosAn); let s = 0; for (let i = 0; i < dadosAn.length; i++) { const v = (dadosAn[i] - 128) / 128; s += v * v; }
-    const rms = Math.sqrt(s / dadosAn.length); corpo.estado.bocaAlvo = Math.max(0, Math.min(1, (rms - .015) * 9));
-  } else {
-    const t = performance.now() / 1000; corpo.estado.bocaAlvo = Math.max(0, Math.sin(t * 17) * .5 + Math.sin(t * 7.3) * .4 + .25);
-  }
 }
 
 // ---------------- ligação com o servidor (live do TikTok)
@@ -264,7 +287,7 @@ function testeLocal() {
   const tick = () => { const [n, t, r, g] = TESTE_LOCAL[testeK++ % TESTE_LOCAL.length]; recebe({ tipo: 'comentario', nome: n, texto: t, resposta: r, gesto: g }); };
   setTimeout(tick, 1500); testeTimer = setInterval(tick, 14000);
 }
-function proximaFala() { if (fala.ativa || !fila.length || !corpo) return; tocaFala(fila.shift()); }
+function proximaFala() { if (fala.ativa || !fila.length || !corpo || corpo.ocupado) return; tocaFala(fila.shift()); }
 
 // ---------------- tela inicial
 function abreInicio() { $('inicio').style.display = 'flex'; }
@@ -272,7 +295,7 @@ function iniciar(teste) {
   const u = limpaUsuario($('usu').value);
   if (!teste && !u) { $('aviso').textContent = 'Digite o @ da conta que vai fazer a live.'; return; }
   guarda.salvar('usuario', u);
-  som.liga(); ligaAnalisador();
+  som.liga();
   $('inicio').style.display = 'none';
   $('botoesTeste').style.display = teste ? 'flex' : 'none'; document.body.classList.toggle('teste', !!teste);
   conecta(u, teste);
@@ -291,8 +314,9 @@ $('btnSalvarSrv').onclick = async () => {
 $('engrenagem').onclick = () => { if (rede.socket) { rede.socket.disconnect(); rede.socket = null; } clearInterval(testeTimer); fila.length = 0; abreInicio(); };
 // botões do modo teste
 $('tComentario').onclick = () => { if (rede.socket) rede.socket.emit('testeComentario', $('tTexto').value || 'Oi Chris, tudo bem?'); else recebe({ tipo: 'comentario', nome: 'teste', texto: $('tTexto').value || 'Oi Chris!', resposta: 'Oi! Tô testando aqui no corredor, sem a diretora ver.', gesto: 'acenar' }); };
-$('tPresente').onclick = () => { if (rede.socket) rede.socket.emit('testePresente'); else recebe({ tipo: 'presente', nome: 'teste', resposta: 'Valeu demais, teste! Meu pai já ia perguntar quanto custou!', gesto: 'comemorar' }); };
-$('tGrande').onclick = () => { if (rede.socket) rede.socket.emit('testePresente', { grande: true }); else recebe({ tipo: 'presente', nome: 'teste', valor: 100, resposta: 'Caramba! Se meu pai visse isso ia calcular na conta de luz!', gesto: 'danca' }); };
+$('tRosa').onclick = () => { if (rede.socket) rede.socket.emit('testePresente', { acao: 'rosa' }); else recebe({ tipo: 'presente', acao: 'rosa', nome: 'teste', resposta: 'Valeu demais, teste! Meu pai já ia perguntar quanto custou! Olha a dancinha!' }); };
+$('tTorta').onclick = () => { if (rede.socket) rede.socket.emit('testePresente', { acao: 'torta' }); else recebe({ tipo: 'presente', acao: 'torta', nome: 'teste', resposta: 'Teste! Torta na minha cara?! Minha mãe vai me matar por causa dessa camisa!' }); };
+$('tGrande').onclick = () => { if (rede.socket) rede.socket.emit('testePresente', { acao: 'outro', grande: true }); else recebe({ tipo: 'presente', acao: 'outro', nome: 'teste', valor: 100, resposta: 'Caramba! Se meu pai visse isso ia calcular na conta de luz!' }); };
 // abre direto pelo link (?u=arroba&auto=1)
 const QS = new URLSearchParams(location.search);
 if (QS.get('u') || QS.get('usuario')) $('usu').value = limpaUsuario(QS.get('u') || QS.get('usuario'));
@@ -306,7 +330,7 @@ function posBilhete() {
   cabeca.set(chris.position.x, 1.82, chris.position.z).project(camera);
   const w = window.innerWidth, h = window.innerHeight, bw = b.offsetWidth, bh = b.offsetHeight;
   let x = (cabeca.x * .5 + .5) * w, y = (-cabeca.y * .5 + .5) * h - 14;
-  const topo = 12 + bh; y = Math.max(topo, Math.min(h * .55, y));
+  const topo = h * .18 + bh; y = Math.max(topo, Math.min(h * .6, y));
   x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, x));
   b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px';
 }
@@ -316,9 +340,10 @@ const VEL_DEBUG = Math.max(1, Math.min(4, Number(new URLSearchParams(location.se
 let tTotal = 0;
 function quadro() {
   const dt = Math.min(.05, relogio.getDelta()) * VEL_DEBUG; tTotal += dt; const agora = performance.now();
-  anda(dt, agora);
+  anda(dt);
   proximaFala();
-  if (corpo) { boca(dt); corpo.update(dt); if (corpo.estado.velocidade > .3) som.passos(corpo.estado.fase); }
+  if (corpo) corpo.update(dt);
+  atualizaCreme();
   for (const f of escola.animados) f(tTotal, dt);
   atualizaCamera(dt, agora);
   posBilhete();

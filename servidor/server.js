@@ -98,7 +98,11 @@ function semPresente(t) {
 async function respostaIA(it) {
   const nome = limpaNome(it.nome);
   let pedido;
-  if (it.tipo === 'presente') {
+  if (it.tipo === 'presente' && it.acao === 'torta') {
+    pedido = `${nome} acabou de acertar uma torta de creme bem na sua cara (é uma brincadeira da live) e você caiu para trás e levantou com um salto. Reaja numa frase curta e engraçada chamando "${nome}" pelo nome, do jeito do Chris: indignado, mas engraçado (ex.: sua mãe vai te matar por causa da camisa suja, seu pai vai querer saber quanto custou a torta, o Caruso vai rir de você). Pode falar "torta". Não agradeça, não diga "presente" nem nome de item do TikTok. Sem etiqueta de gesto.`;
+  } else if (it.tipo === 'presente' && it.acao === 'rosa') {
+    pedido = `${nome} acabou de te mandar um carinho na live${it.qtd > 1 ? ` (${it.qtd} de uma vez)` : ''} e você vai dançar de alegria. Agradeça do jeito do Chris, citando "${nome}" pelo nome, numa frase curta, engraçada e diferente das anteriores (pode lembrar do pai calculando quanto custou, da mãe, do Drew com inveja, da Tonya querendo pegar pra ela) e diga que vai dançar. Não diga a palavra "presente" nem o nome do item (nunca diga "rosa"). Sem etiqueta de gesto.`;
+  } else if (it.tipo === 'presente') {
     pedido = `${nome} acabou de mandar um agradecimento ${it.tamanho === 'enorme' ? 'ENORME, coisa muito valiosa' : it.tamanho === 'grande' ? 'bem grande' : 'pequeno'} pra você na live${it.qtd > 1 ? ` (${it.qtd} de uma vez)` : ''}. Agradeça citando o nome "${nome}", numa frase engraçada e diferente das anteriores (pode lembrar do seu pai calculando quanto custou, da sua mãe, do Drew com inveja, da Tonya querendo pegar pra ela...). ${it.tamanho === 'enorme' || it.tamanho === 'grande' ? 'Mostre muita empolgação.' : ''} Não diga a palavra "presente" nem o nome do item. Termine com [comemorar] ou [danca].`;
   } else if (it.tipo === 'chegada') {
     pedido = `${nome} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só, chamando pelo nome. Termine com [acenar].`;
@@ -127,6 +131,8 @@ async function respostaIA(it) {
 }
 // sem IA (ou se a IA falhar): frases prontas
 function respostaPronta(it, nome) {
+  if (it.acao === 'torta') return sorteia([`${nome}! Torta na minha cara?! Minha mãe vai me matar por causa dessa camisa!`, `Sério, ${nome}? Agora vou ter que explicar pro meu pai por que tô cheirando a creme!`, `${nome}, se o Caruso vir isso eu nunca mais saio de casa!`]);
+  if (it.acao === 'rosa') return sorteia(AGRADECE_PRONTO)(nome) + ' Olha a dancinha!';
   if (it.tipo === 'presente') return sorteia(AGRADECE_PRONTO)(nome) + (it.tamanho === 'pequeno' ? ' [comemorar]' : ' [danca]');
   if (it.tipo === 'chegada') return `E aí, ${nome}! Chegou bem na hora do intervalo. [acenar]`;
   const t = (it.texto || '').toLowerCase();
@@ -189,7 +195,7 @@ async function gera() {
       sessao.recentes.push(texto); if (sessao.recentes.length > 10) sessao.recentes.shift();
       if (gesto === 'danca') { if (Date.now() - sessao.ultimaDanca < 45e3) gesto = 'comemorar'; else sessao.ultimaDanca = Date.now(); }
       const audio = await voz(texto);
-      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio });
+      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio });
       console.log('Chris:', texto, gesto ? '[' + gesto + ']' : '');
       envia();
     }
@@ -269,9 +275,12 @@ async function conectar(usuario) {
     const qtd = Math.max(1, Number(d.repeatCount || d.comboCount || 1));
     const moedas = Number(d.gift?.diamondCount || d.giftDetails?.diamondCount || d.extendedGiftInfo?.diamond_count || 1);
     const valor = moedas * qtd;
+    const gNome = String(d.giftDetails?.giftName || d.gift?.name || d.giftName || d.extendedGiftInfo?.name || '');
+    const gId = Number(d.giftId || d.gift?.id || d.giftDetails?.id || 0);
+    const acao = /finger\s*heart/i.test(gNome) || gId === 5487 ? 'torta' : /ros[ae]/i.test(gNome) || gId === 5655 ? 'rosa' : 'outro';
     const gImg = d.giftDetails?.giftImage?.url?.[0] || d.giftDetails?.giftImage?.urlList?.[0] || d.gift?.image?.url_list?.[0] || d.giftPictureUrl || '';
-    console.log('Agradecimento:', nome, 'valor', valor);
-    enfileira({ tipo: 'presente', nome, foto: foto(d.user), qtd, valor, tamanho: valor >= 500 ? 'enorme' : valor >= 30 ? 'grande' : 'pequeno', giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' }, true);
+    console.log('Agradecimento:', nome, gNome, 'valor', valor, '→', acao);
+    enfileira({ tipo: 'presente', acao, nome, foto: foto(d.user), qtd, valor, tamanho: valor >= 500 ? 'enorme' : valor >= 30 ? 'grande' : 'pequeno', giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' }, true);
   });
   live.on(WebcastEvent.MEMBER, (d) => {
     if (live !== esta || Date.now() - sessao.ultimaChegada < 75e3 || sessao.fila.length || sessao.prontos.length) return;
@@ -316,7 +325,7 @@ io.on('connection', (s) => {
   s.on('falou', ({ id } = {}) => { if (id && id === falando) { falando = null; sessao.ultimaFala = Date.now(); setTimeout(envia, 700); } });
   s.on('lugar', (l) => { if (typeof l === 'string' && l.length < 30) sessao.lugar = l; });
   s.on('testeComentario', (t) => { if (typeof t === 'string' && t.trim()) enfileira({ tipo: 'comentario', nome: 'teste', texto: t.slice(0, 200) }, true); });
-  s.on('testePresente', (o) => { const g = !!(o && o.grande); enfileira({ tipo: 'presente', nome: 'teste', qtd: g ? 1 : 3, valor: g ? 100 : 3, tamanho: g ? 'grande' : 'pequeno' }, true); });
+  s.on('testePresente', (o) => { const acao = ['rosa', 'torta', 'outro'].includes(o && o.acao) ? o.acao : 'outro'; const g = !!(o && o.grande); enfileira({ tipo: 'presente', acao, nome: 'teste', qtd: 1, valor: g ? 100 : 1, tamanho: g ? 'grande' : 'pequeno' }, true); });
   s.on('disconnect', () => { if (!io.engine.clientsCount) { clearInterval(testeTimer); testeTimer = null; } });
 });
 
