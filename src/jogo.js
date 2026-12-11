@@ -70,7 +70,7 @@ carrega('modelos/chris.glb').then(async (g) => {
 
 // ---------------- caminhada pela escola
 const P = escola.percurso;
-let alvo = 1, rumo = 0;
+let alvo = 1, rumo = 0, rumoParado = null;
 chris.position.set(P[0][0], 0, P[0][1]);
 let areaAtual = 'corredor';
 function anguloPara(dx, dz) { return Math.atan2(dx, dz); }
@@ -78,9 +78,11 @@ function giraPara(a, alvoA, k) { let d = alvoA - a; while (d > Math.PI) d -= Mat
 function anda(dt) {
   if (!corpo) return;
   if (!corpo.andando) {
-    // parado (conversando, dançando, levando torta): fica de frente para a câmera
-    rumo = giraPara(rumo, Math.atan2(camera.position.x - chris.position.x, camera.position.z - chris.position.z), Math.min(1, dt * (corpo.est.modo === 'torta' || corpo.est.modo === 'levantar' ? .6 : 3)));
+    // parado (conversando, dançando, levando torta): vira uma vez para a câmera e fica firme
+    if (rumoParado === null) rumoParado = Math.atan2(camera.position.x - chris.position.x, camera.position.z - chris.position.z);
+    rumo = giraPara(rumo, rumoParado, Math.min(1, dt * (corpo.est.modo === 'torta' || corpo.est.modo === 'levantar' ? .6 : 3)));
   } else {
+    rumoParado = null;
     const [tx, tz] = P[alvo];
     const dx = tx - chris.position.x, dz = tz - chris.position.z, d = Math.hypot(dx, dz);
     const ang = anguloPara(dx, dz);
@@ -100,7 +102,11 @@ let modo = 'frente', modoAte = 0, camPos = new THREE.Vector3(), camOlha = new TH
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const _cab = new THREE.Vector3(); let _chSuave = 1.5;
 function alturaCabeca() { // altura da cabeça (segue quando ele cai e levanta)
-  if (corpo && corpo.cabeca) { corpo.cabeca.getWorldPosition(_cab); _chSuave += (_cab.y - _chSuave) * .15; }
+  if (corpo && corpo.cabeca) {
+    const caindo = corpo.est.modo === 'torta' || corpo.est.modo === 'levantar' || corpo.est.modo === 'estrela';
+    let alvoY = 1.5; if (caindo) { corpo.cabeca.getWorldPosition(_cab); alvoY = _cab.y; }
+    _chSuave += (alvoY - _chSuave) * Math.min(1, (caindo ? 4 : 1.5) / 60);
+  }
   return _chSuave;
 }
 function candidata(m, out, olha) {
@@ -133,13 +139,15 @@ function livre(x, z) {
   return true;
 }
 const ANGS = [0, .25, -.25, .5, -.5, .75, -.75]; // sempre de frente (no máximo um pouco de lado)
+let angAnt = 0, escAnt = 1;
 function ajustaPosicao(out) {
   const px = chris.position.x, pz = chris.position.z, ox = out.x - px, oz = out.z - pz;
-  for (const esc of [1, .85, .7, .58]) for (const a of ANGS) {
-    const c = Math.cos(a), s = Math.sin(a), x = px + (ox * c - oz * s) * esc, z = pz + (ox * s + oz * c) * esc;
-    if (Math.hypot(x - px, z - pz) < 1.1) continue;
-    if (livre(x, z)) { out.x = x; out.z = z; const ar = dentro(x, z); out.y = Math.min(ar.teto, out.y); return true; }
-  }
+  const tenta = (a, esc) => { const c = Math.cos(a), s = Math.sin(a), x = px + (ox * c - oz * s) * esc, z = pz + (ox * s + oz * c) * esc;
+    if (Math.hypot(x - px, z - pz) < 1.1 || !livre(x, z)) return false; out.x = x; out.z = z; out.y = Math.min(dentro(x, z).teto, out.y); angAnt = a; escAnt = esc; return true; };
+  // de frente sempre que couber; se não, repete o último ângulo que funcionou (sem ficar pulando)
+  if (tenta(0, 1)) return true;
+  if (tenta(angAnt, escAnt)) return true;
+  for (const esc of [1, .85, .7, .58]) for (const a of ANGS) if (tenta(a, esc)) return true;
   return false;
 }
 function atualizaCamera(dt, agora) {
@@ -152,11 +160,11 @@ function atualizaCamera(dt, agora) {
   if (!camIni) { camPos.copy(v1); camOlha.copy(v2); camIni = true; }
   // se a câmera atual ficou atrás de uma parede, corta direto (sem atravessar)
   if (!livre(camPos.x, camPos.z)) camPos.copy(v1);
-  const k = Math.min(1, dt * 3.2);
+  const k = 1 - Math.exp(-dt * (fala.ativa ? 1.6 : 2.4));
   const nx = camPos.x + (v1.x - camPos.x) * k, nz = camPos.z + (v1.z - camPos.z) * k;
   if (livre(nx, nz)) { camPos.x = nx; camPos.z = nz; } else { camPos.x = v1.x; camPos.z = v1.z; }
   camPos.y += (v1.y - camPos.y) * k;
-  camOlha.lerp(v2, Math.min(1, dt * 3));
+  camOlha.lerp(v2, 1 - Math.exp(-dt * 2.2));
   camera.position.copy(camPos); camera.lookAt(camOlha);
 }
 
