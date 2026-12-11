@@ -188,22 +188,46 @@ function ligaAnalisador() {
 }
 let falaVozSint = false;
 // ----- torta na cara
-const cremeMat = new THREE.MeshLambertMaterial({ color: 0xfffaf0, emissive: 0x222018, transparent: true });
-let cremes = [], cremeAte = 0;
+// creme meio líquido: textura com bordas irregulares, brilho molhado e escorridos
+function texturaCreme() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  const blob = (x, y, r) => { g.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, rr = r * (.8 + Math.random() * .35); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); };
+  // massa principal (amarelo-creme com sombra para dar volume)
+  const gr = g.createRadialGradient(240, 210, 20, 256, 250, 260); gr.addColorStop(0, '#fffdf4'); gr.addColorStop(.6, '#fbf1d6'); gr.addColorStop(1, '#ead9b0');
+  g.fillStyle = gr; blob(256, 230, 170); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = 120 + Math.random() * 70; blob(256 + Math.cos(a) * d, 230 + Math.sin(a) * d * .8, 30 + Math.random() * 40); }
+  // escorridos para baixo
+  for (let i = 0; i < 9; i++) { const x = 120 + Math.random() * 270, l = 80 + Math.random() * 170, w = 14 + Math.random() * 18; g.fillStyle = '#f7ecd0'; g.beginPath(); g.roundRect(x - w / 2, 300, w, l, w / 2); g.fill(); g.beginPath(); g.arc(x, 300 + l, w * .75, 0, 7); g.fill(); }
+  // pedacinhos de massa da torta e calda
+  for (let i = 0; i < 18; i++) { g.fillStyle = Math.random() < .7 ? '#c98a45' : '#b03030'; blob(130 + Math.random() * 250, 120 + Math.random() * 230, 5 + Math.random() * 9); }
+  // brilho molhado
+  for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(255,255,255,${.5 + Math.random() * .5})`; g.beginPath(); g.ellipse(140 + Math.random() * 240, 110 + Math.random() * 260, 3 + Math.random() * 10, 2 + Math.random() * 5, Math.random() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function relevoCreme() { // calombos do creme (dá o brilho molhado irregular)
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 140; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 6 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(40,40,40,.35)'; g.lineWidth = 2 + Math.random() * 3; g.beginPath(); const x = Math.random() * 256, y = Math.random() * 256; g.arc(x, y, 8 + Math.random() * 20, Math.random() * 3, Math.random() * 3 + 2); g.stroke(); }
+  return new THREE.CanvasTexture(c);
+}
+const cremeMat = new THREE.MeshStandardMaterial({ map: texturaCreme(), bumpMap: relevoCreme(), bumpScale: 4, color: 0xf4ead6, roughness: .16, metalness: 0, transparent: true, alphaTest: .3, side: THREE.DoubleSide, envMapIntensity: 1.2, depthWrite: true });
+const gotaMat = new THREE.MeshStandardMaterial({ color: 0xfbf2dc, roughness: .15, metalness: 0, transparent: true, envMapIntensity: 1.2 });
+let cremes = [], gotas = [], cremeAte = 0, cremeIni = 0;
 function jogaTorta(aoAcertar) {
   const torta = new THREE.Group();
-  const prato = new THREE.Mesh(new THREE.CylinderGeometry(.13, .11, .03, 20), new THREE.MeshLambertMaterial({ color: 0xc9c9c9 }));
-  const massa = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .04, 20), new THREE.MeshLambertMaterial({ color: 0xd9a35b })); massa.position.y = .03;
-  const creme = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), cremeMat); creme.scale.y = .5; creme.position.y = .05;
-  const cereja = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), new THREE.MeshLambertMaterial({ color: 0xc0102a })); cereja.position.y = .11;
+  const prato = new THREE.Mesh(new THREE.CylinderGeometry(.14, .11, .03, 24), new THREE.MeshStandardMaterial({ color: 0xbfc2c6, metalness: .7, roughness: .3 }));
+  const massa = new THREE.Mesh(new THREE.CylinderGeometry(.13, .12, .045, 24), new THREE.MeshLambertMaterial({ color: 0xc98a45 })); massa.position.y = .03;
+  const cremeG = new THREE.SphereGeometry(.13, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2); const pa = cremeG.attributes.position;
+  for (let i = 0; i < pa.count; i++) pa.setY(i, pa.getY(i) * (.55 + Math.sin(pa.getX(i) * 60) * .06 + Math.cos(pa.getZ(i) * 50) * .06));
+  cremeG.computeVertexNormals();
+  const creme = new THREE.Mesh(cremeG, new THREE.MeshStandardMaterial({ color: 0xfff8e6, roughness: .2, envMapIntensity: 1.2 })); creme.position.y = .05;
+  const cereja = new THREE.Mesh(new THREE.SphereGeometry(.024, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc0102a, roughness: .2 })); cereja.position.y = .13;
   torta.add(prato, massa, creme, cereja); cena.add(torta);
   const ini = camera.position.clone().add(new THREE.Vector3(0, -.25, 0)), t0 = performance.now();
   const alvo = () => { const c = new THREE.Vector3(); (corpo.cabeca || chris).getWorldPosition(c); c.y += .08; c.x += Math.sin(rumo) * .12; c.z += Math.cos(rumo) * .12; return c; };
-  som.zum();
   const voa = () => {
     const k = Math.min(1, (performance.now() - t0) / 550), fim = alvo();
     torta.position.lerpVectors(ini, fim, k); torta.position.y += Math.sin(k * Math.PI) * .25;
-    torta.lookAt(fim); torta.rotateX(Math.PI / 2 * k); // vira a parte do creme para o rosto
+    torta.lookAt(fim); torta.rotateX(Math.PI / 2 * k);
     if (k < 1) return requestAnimationFrame(voa);
     cena.remove(torta); sujaRosto(); som.splat(); aoAcertar && aoAcertar();
   };
@@ -211,17 +235,28 @@ function jogaTorta(aoAcertar) {
 }
 function sujaRosto() {
   limpaRosto(); if (!corpo.cabeca) return;
-  const c = new THREE.Vector3(); corpo.cabeca.getWorldPosition(c);
+  const c = new THREE.Vector3(); corpo.cabeca.getWorldPosition(c); c.y += .075;
+  // máscara de creme: uma "casca" na frente do rosto, com bordas irregulares (textura)
+  const L = 2.2, geo = new THREE.SphereGeometry(.13, 36, 24, Math.PI / 2 - L / 2, L, Math.PI * .18, Math.PI * .66);
+  const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const k = 1 + (Math.random() - .5) * .05; pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k * 1.05); }
+  geo.computeVertexNormals();
+  const mascara = new THREE.Mesh(geo, cremeMat); mascara.position.copy(c).addScaledVector(new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)), .012); mascara.rotation.y = rumo; cena.add(mascara); corpo.cabeca.attach(mascara); cremes.push(mascara);
+  // gotas escorrendo pelo queixo e bochechas (crescem devagar)
   const f = new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)), l = new THREE.Vector3(f.z, 0, -f.x);
-  for (let i = 0; i < 7; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(.022 + Math.random() * .022, 10, 8), cremeMat);
-    m.position.copy(c).addScaledVector(f, .095 + Math.random() * .015).addScaledVector(l, (Math.random() - .5) * .11); m.position.y += .04 + Math.random() * .11;
-    m.scale.set(1, 1, .45); m.lookAt(m.position.clone().add(f)); cena.add(m); corpo.cabeca.attach(m); cremes.push(m);
+  for (let i = 0; i < 6; i++) {
+    const g = new THREE.Mesh(new THREE.CapsuleGeometry(.007 + Math.random() * .006, .05, 4, 8).translate(0, -.032, 0), gotaMat);
+    g.position.copy(c).addScaledVector(f, .09 + Math.random() * .02).addScaledVector(l, (Math.random() - .5) * .14); g.position.y -= .045 + Math.random() * .03;
+    g.scale.y = .1; g.userData.max = .6 + Math.random() * 1.2; g.userData.atraso = Math.random() * .8;
+    cena.add(g); corpo.cabeca.attach(g); cremes.push(g); gotas.push(g);
   }
-  cremeMat.opacity = 1; cremeAte = performance.now() + 12000;
+  cremeMat.opacity = gotaMat.opacity = 1; cremeIni = tTotal * 1000; cremeAte = cremeIni + 14000;
 }
-function limpaRosto() { for (const m of cremes) m.parent && m.parent.remove(m); cremes = []; }
-function atualizaCreme() { if (!cremes.length) return; const falta = cremeAte - performance.now(); if (falta < 1500) cremeMat.opacity = Math.max(0, falta / 1500); if (falta <= 0) limpaRosto(); }
+function limpaRosto() { for (const m of cremes) { m.parent && m.parent.remove(m); m.geometry.dispose(); } cremes = []; gotas = []; }
+function atualizaCreme() {
+  if (!cremes.length) return; const agora = tTotal * 1000, t = (agora - cremeIni) / 1000;
+  for (const g of gotas) { const k = Math.max(0, Math.min(1, (t - g.userData.atraso) / 4)); g.scale.y = .1 + (g.userData.max - .1) * (1 - Math.pow(1 - k, 2)); }
+  const falta = cremeAte - agora; if (falta < 1500) cremeMat.opacity = gotaMat.opacity = Math.max(0, falta / 1500); if (falta <= 0) limpaRosto();
+}
 
 // ----- cena da torta: ele começa a dar boas-vindas, é interrompido pela torta, cai, levanta e reclama
 const audio0 = new Audio(); audio0.preload = 'auto';
@@ -230,9 +265,11 @@ function cenaTorta(it, depois) {
   let disparou = false;
   const dispara = () => {
     if (disparou) return; disparou = true;
+    som.cenaTorta(true); // para a trilha e entra a música divertida
     jogaTorta(() => {
       try { audio0.pause(); } catch { } try { speechSynthesis.cancel(); } catch { }
-      som.cenaTorta(true); corpo.torta(() => { setTimeout(() => { som.cenaTorta(false); depois(); }, 400); });
+      corpo.torta(() => { setTimeout(() => depois(() => som.cenaTorta(false)), 300); });
+      setTimeout(() => som.queda(), 1250); // bate no chão
     });
   };
   // a torta sai no meio da frase (sem esperar ele terminar)
@@ -250,7 +287,7 @@ function tocaFala(it) {
   mostraBilhete(it); mostraResposta('');
   let comVoz = true;
   if (corpo) {
-    if (it.acao === 'torta') { comVoz = false; cenaTorta(it, falaAgora); }
+    if (it.acao === 'torta') { comVoz = false; cenaTorta(it, (aoFim) => { fala.aoFim = aoFim; falaAgora(); }); }
     else if (it.acao === 'rosa') corpo.dancar(9);
     else if (it.tipo === 'presente') corpo.estrela();
     else if (it.tipo === 'comentario') { if (it.gesto === 'susto') corpo.guarda(); else if (it.gesto === 'danca') corpo.dancar(6); else corpo.falar(); }
@@ -260,6 +297,7 @@ function tocaFala(it) {
   const termina = () => {
     if (!fala.ativa || fala.item !== it) return;
     fala.ativa = false; falaVozSint = false; som.abaixa(false);
+    if (fala.aoFim) { const f = fala.aoFim; fala.aoFim = null; f(); }
     if (corpo) corpo.pararDeFalar();
     setTimeout(() => { if (!fala.ativa) mostraBilhete(null); }, 1600);
     rede.terminou(it);
