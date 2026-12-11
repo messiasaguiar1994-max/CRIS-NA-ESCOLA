@@ -63,8 +63,8 @@ carrega('modelos/chris.glb').then(async (g) => {
   $('carregando').style.display = 'none';
   // alunos (carregam depois, sem travar o começo)
   try {
-    const gA = await carrega('modelos/aluno.glb');
-    npcs = criaNPCs(cena, gA, gChrisLimpo, [mo1, mo2].filter(Boolean).map((x) => x.scene));
+    const [gA, gZ] = await Promise.all([carrega('modelos/aluno.glb'), carrega('modelos/zelador.glb').catch(() => null)]);
+    npcs = criaNPCs(cena, gA, gChrisLimpo, [mo1, mo2].filter(Boolean).map((x) => x.scene), gZ);
   } catch (e) { console.warn('alunos', e); }
 }).catch((e) => { $('carregando').textContent = 'Não consegui abrir o personagem: ' + e.message; });
 

@@ -32,7 +32,7 @@ export function poeMochila(personagem, modelo, { altura = .42, giro = Math.PI / 
   return holder;
 }
 
-export function criaNPCs(cena, gAluno, gChris, mochilas) {
+export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null) {
   const modelo = gAluno.scene; modelo.updateMatrixWorld(true);
   const altBase = new THREE.Box3().setFromObject(modelo, true).getSize(new THREE.Vector3()).y;
   // animações do Chris passadas para o esqueleto do aluno (uma vez só)
@@ -84,6 +84,19 @@ export function criaNPCs(cena, gAluno, gChris, mochilas) {
   cria({ area: 'patio', tipo: 'anda', rota: [[33, -8], [25, -8], [25, 8], [33, 8]] });
   cria({ area: 'patio', tipo: 'conversa', pos: [33.5, -7.6], rot: Math.PI });
   cria({ area: 'patio', tipo: 'conversa', pos: [33.5, -6.8], rot: 0 });
+  // ---- zelador: anda pelo corredor e pelo pátio e, de vez em quando, para e dança swing
+  if (gZel) {
+    const mz = gZel.scene; mz.updateMatrixWorld(true);
+    const altZ = new THREE.Box3().setFromObject(mz, true).getSize(new THREE.Vector3()).y;
+    const moldeZ = SkeletonUtils.clone(mz); const alvoZ = preparaAlvo(fonte, moldeZ);
+    const clipZ = { andar: converteClip(alvoZ, fonte, gChris.animations.find((a) => a.name === 'andar1'), 24), swing: gZel.animations.find((a) => a.name === 'swing') };
+    for (const [area, rota] of [['corredor', [[-16, -.4], [16, -.4], [16, .4], [-16, .4]]], ['patio', [[23, 9], [38, 9], [38, -2], [23, -2]]]]) {
+      const o = SkeletonUtils.clone(mz); o.scale.multiplyScalar(1.78 / altZ); o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
+      o.position.set(rota[0][0], 0, rota[0][1]); cena.add(o);
+      const mixer = new THREE.AnimationMixer(o); const a = mixer.clipAction(clipZ.andar); a.play();
+      lista.push({ o, mixer, tipo: 'zelador', area, rota, alvo: 1, vel: 1.41 * 1.78 / 1.62 * .8, acao: a, clips: clipZ, danca: 0, proxDanca: 15 + Math.random() * 20 });
+    }
+  }
   // os que conversam trocam de gesto de vez em quando
   for (const n of lista) if (n.tipo === 'conversa') { n.acao.stop(); n.acao = n.mixer.clipAction(clip[sorteia(['falar1', 'falar2', 'falar3', 'parado'])]); n.acao.play(); n.acao.time = Math.random() * 3; n.conversa = 4 + Math.random() * 6; }
 
@@ -91,8 +104,12 @@ export function criaNPCs(cena, gAluno, gChris, mochilas) {
   function update(dt, areaVisivel, chrisPos) {
     for (const n of lista) {
       const vis = n.area === areaVisivel; n.o.visible = vis;
-      if (!vis) { if (n.rota) anda(n, dt, null); continue; } // continuam andando escondidos (sem gastar animação)
+      if (!vis) { if (n.rota && !(n.danca > 0)) anda(n, dt, null); continue; } // continuam andando escondidos (sem gastar animação)
       n.mixer.update(dt);
+      if (n.tipo === 'zelador') {
+        if (n.danca > 0) { n.danca -= dt; if (n.danca <= 0) { const b = n.mixer.clipAction(n.clips.andar); b.reset().play(); b.crossFadeFrom(n.acao, .5, false); n.acao = b; } continue; }
+        n.proxDanca -= dt; if (n.proxDanca < 0 && n.clips.swing) { n.proxDanca = 25 + Math.random() * 25; n.danca = 8; const b = n.mixer.clipAction(n.clips.swing); b.reset().play(); b.time = Math.random() * 10; b.crossFadeFrom(n.acao, .5, false); n.acao = b; continue; }
+      }
       if (n.rota) anda(n, dt, chrisPos);
       if (n.tipo === 'conversa') { n.conversa -= dt; if (n.conversa < 0) { troca(n, sorteia(['falar1', 'falar2', 'falar3', 'parado'])); n.conversa = 4 + Math.random() * 6; } }
     }
