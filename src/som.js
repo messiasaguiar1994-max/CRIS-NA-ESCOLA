@@ -11,6 +11,9 @@ export function criaSom() {
       s.ligado = true;
       // trilha de fundo (parte 2 do Tio Julius), em volta, baixinha
       s.trilha = new Audio('sons/trilha2.mp3'); s.trilha.loop = true; s.trilha.volume = s.volTrilha; s.trilha.play().catch(() => {});
+      // garante que a trilha nunca pare: recomeça no fim e volta a tocar se o celular pausar sozinho
+      s.trilha.addEventListener('ended', () => { s.trilha.currentTime = 0; s.trilha.play().catch(() => {}); });
+      setInterval(() => { if (s.trilha && s.trilha.paused && !s.emTorta) s.trilha.play().catch(() => {}); }, 3000);
     } catch { }
   };
   s.abaixa = (sim) => {
@@ -69,10 +72,11 @@ export function criaSom() {
   s.zum = () => { if (!s.ligado) return; const t = s.ctx.currentTime, o = s.ctx.createOscillator(), g = s.ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(250, t + .5); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .15); g.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(g); g.connect(s.master); o.start(t); o.stop(t + .6); };
   // sons da torta (arquivos opcionais: sons/torta.mp3 e sons/musica_torta.mp3)
   let mTortaRef = null;
-  const sTorta = new Audio('sons/torta.mp3'), sQueda = new Audio('sons/torta2.mp3'), mTorta = new Audio('sons/musica_torta.mp3'); sTorta.preload = mTorta.preload = 'auto'; mTortaRef = mTorta; mTorta.loop = true; mTorta.volume = .5; sTorta.volume = 1; sQueda.volume = .8;
+  const sTorta = new Audio('sons/torta.mp3'), sQueda = new Audio('sons/torta2.mp3'), mTorta = new Audio('sons/musica_torta.mp3'); sTorta.preload = mTorta.preload = 'auto'; mTortaRef = mTorta; mTorta.loop = true; mTorta.addEventListener('ended', () => { if (s.emTorta) { mTorta.currentTime = 0; mTorta.play().catch(() => {}); } }); mTorta.volume = .5; sTorta.volume = 1; sQueda.volume = .8;
   let temSomTorta = true, temMusicaTorta = true; sTorta.onerror = () => { temSomTorta = false; }; mTorta.onerror = () => { temMusicaTorta = false; };
   s.queda = () => { try { sQueda.currentTime = 0; sQueda.play().catch(() => {}); } catch { } };
   s.cenaTorta = (liga) => {
+    s.emTorta = liga;
     if (liga) { if (s.trilha) s.trilha.pause(); if (temMusicaTorta) { mTorta.currentTime = 0; mTorta.play().catch(() => {}); } }
     else { mTorta.pause(); if (s.trilha) s.trilha.play().catch(() => {}); }
   };
