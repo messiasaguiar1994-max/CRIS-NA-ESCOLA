@@ -15,6 +15,9 @@ const FISH_MODEL = process.env.FISH_MODEL || 's2.1-pro-free';
 const FISH_VOICE_ID = process.env.FISH_VOICE_ID || '';
 const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
+// acesso: só quem digitar o código no app usa o servidor (e, se preenchido, só os @ da lista)
+const CODIGO_ACESSO = String(process.env.CODIGO_ACESSO || '').trim();
+const USUARIOS = String(process.env.USUARIOS || '').split(/[,;\s]+/).map(u => u.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 40); // segundos sem comentário até ele falar sozinho (0 desliga)
 
 // últimas linhas do log (para ver de fora o que aconteceu): /status
@@ -213,7 +216,7 @@ function envia() {
   if (falando && Date.now() < falandoAte) return;
   const it = sessao.prontos.shift(); if (!it) { falando = null; return; }
   falando = it.id; falandoAte = Date.now() + 40000; sessao.ultimaFala = Date.now();
-  io.emit('fala', it);
+  for (const [, so] of io.sockets.sockets) if (so.data.ok) so.emit('fala', it);
 }
 setInterval(() => { if (falando && Date.now() > falandoAte) { falando = null; envia(); } }, 2000);
 // sem comentários por um tempo: ele fala sozinho (frases prontas, não gastam IA)
@@ -317,7 +320,14 @@ const TESTE = [
 ];
 let testeTimer = null, testeK = 0;
 io.on('connection', (s) => {
-  s.on('iniciar', ({ usuario, teste, voz: v } = {}) => {
+  s.on('iniciar', ({ usuario, teste, voz: v, codigo } = {}) => {
+    const u = String(usuario || '').replace(/^@/, '').trim().toLowerCase();
+    let motivo = '';
+    if (!CODIGO_ACESSO) motivo = 'O servidor está sem código de acesso. Coloque CODIGO_ACESSO no Render.';
+    else if (String(codigo || '').trim() !== CODIGO_ACESSO) motivo = 'Código de acesso errado ou ausente. Peça o código ao dono do jogo.';
+    else if (!teste && USUARIOS.length && !USUARIOS.includes(u)) motivo = `A conta @${u} não tem permissão para usar este jogo.`;
+    if (motivo) { console.log('Acesso negado:', u || '(sem @)', '-', motivo); s.emit('bloqueado', { texto: motivo }); setTimeout(() => s.disconnect(true), 500); return; }
+    s.data.ok = true;
     if (v) sessao.voz = String(v).trim();
     s.emit('status', { texto: `Respostas: ${OPENAI_API_KEY ? 'IA (OpenAI)' : 'frases prontas'} · Voz: ${FISH_API_KEY && (sessao.voz || FISH_VOICE_ID) ? 'Fish Audio' : 'Microsoft (grátis)'}`, ok: true });
     clearInterval(testeTimer); testeTimer = null;
@@ -329,8 +339,8 @@ io.on('connection', (s) => {
   });
   s.on('falou', ({ id } = {}) => { if (id && id === falando) { falando = null; sessao.ultimaFala = Date.now(); setTimeout(envia, 700); } });
   s.on('lugar', (l) => { if (typeof l === 'string' && l.length < 30) sessao.lugar = l; });
-  s.on('testeComentario', (t) => { if (typeof t === 'string' && t.trim()) enfileira({ tipo: 'comentario', nome: 'teste', texto: t.slice(0, 200) }, true); });
-  s.on('testePresente', (o) => { const acao = ['rosa', 'torta', 'outro'].includes(o && o.acao) ? o.acao : 'outro'; const g = !!(o && o.grande); enfileira({ tipo: 'presente', acao, nome: 'teste', qtd: 1, valor: g ? 100 : 1, tamanho: g ? 'grande' : 'pequeno' }, true); });
+  s.on('testeComentario', (t) => { if (!s.data.ok) return; if (typeof t === 'string' && t.trim()) enfileira({ tipo: 'comentario', nome: 'teste', texto: t.slice(0, 200) }, true); });
+  s.on('testePresente', (o) => { if (!s.data.ok) return; const acao = ['rosa', 'torta', 'outro'].includes(o && o.acao) ? o.acao : 'outro'; const g = !!(o && o.grande); enfileira({ tipo: 'presente', acao, nome: 'teste', qtd: 1, valor: g ? 100 : 1, tamanho: g ? 'grande' : 'pequeno' }, true); });
   s.on('disconnect', () => { if (!io.engine.clientsCount) { clearInterval(testeTimer); testeTimer = null; } });
 });
 

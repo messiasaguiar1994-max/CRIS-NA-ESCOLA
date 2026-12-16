@@ -17,5 +17,9 @@ services:
         sync: false
       - key: FISH_VOICE_ID
         sync: false
+      - key: CODIGO_ACESSO
+        sync: false
+      - key: USUARIOS
+        sync: false
       - key: OPENAI_MODEL
         value: gpt-4o-mini

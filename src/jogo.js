@@ -348,8 +348,9 @@ function conecta(usuario, teste) {
   const s = io(SERVIDOR, { transports: ['websocket', 'polling'], reconnection: true, timeout: 20000 });
   rede.socket = s;
   let ligou = false;
-  s.on('connect', () => { ligou = true; s.emit('iniciar', { usuario, teste, versao: VERSAO }); s.emit('lugar', escola.areas[areaAtual].nome); });
+  s.on('connect', () => { ligou = true; s.emit('iniciar', { usuario, teste, versao: VERSAO, codigo: guarda.ler('codigo', '') }); s.emit('lugar', escola.areas[areaAtual].nome); });
   s.on('status', (d) => estado(d.texto, d.ok));
+  s.on('bloqueado', (d) => { try { s.disconnect(); } catch { } rede.socket = null; fila.length = 0; abreInicio(); $('aviso').textContent = d && d.texto ? d.texto : 'Acesso negado.'; });
   s.on('fala', recebe);
   s.on('connect_error', () => { if (!ligou && teste) { s.disconnect(); rede.socket = null; testeLocal(); } else estado('Servidor não respondeu (no plano grátis ele pode levar 1 minuto para acordar)…'); });
 }
@@ -376,14 +377,15 @@ function abreInicio() { $('inicio').style.display = 'flex'; }
 function iniciar(teste) {
   const u = limpaUsuario($('usu').value);
   if (!teste && !u) { $('aviso').textContent = 'Digite o @ da conta que vai fazer a live.'; return; }
-  guarda.salvar('usuario', u);
+  guarda.salvar('usuario', u); guarda.salvar('codigo', $('cod').value.trim());
+  if (!$('cod').value.trim()) { $('aviso').textContent = 'Digite o código de acesso.'; return; }
   som.liga();
   $('inicio').style.display = 'none';
   $('botoesTeste').style.display = teste ? 'flex' : 'none'; document.body.classList.toggle('teste', !!teste);
   conecta(u, teste);
   mostraLugar(escola.areas[areaAtual].nome);
 }
-$('usu').value = guarda.ler('usuario', '');
+$('usu').value = guarda.ler('usuario', ''); $('cod').value = guarda.ler('codigo', '');
 $('srv').value = SERVIDOR;
 $('btnLive').onclick = () => iniciar(false);
 $('btnTeste').onclick = () => iniciar(true);
