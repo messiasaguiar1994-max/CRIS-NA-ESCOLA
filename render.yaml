@@ -17,6 +17,8 @@ services:
         sync: false
       - key: FISH_VOICE_ID
         sync: false
+      - key: STREAMER_VOICE_ID
+        sync: false
       - key: CODIGO_ACESSO
         sync: false
       - key: USUARIOS

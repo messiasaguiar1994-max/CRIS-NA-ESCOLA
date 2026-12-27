@@ -32,7 +32,7 @@ export function poeMochila(personagem, modelo, { altura = .42, giro = Math.PI / 
   return holder;
 }
 
-export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null) {
+export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null, { semRefeitorio = false } = {}) {
   const modelo = gAluno.scene; modelo.updateMatrixWorld(true);
   const altBase = new THREE.Box3().setFromObject(modelo, true).getSize(new THREE.Vector3()).y;
   // animações do Chris passadas para o esqueleto do aluno (uma vez só)
@@ -78,7 +78,7 @@ export function criaNPCs(cena, gAluno, gChris, mochilas, gZel = null) {
   // ---- sala 12: sentados nas carteiras, olhando para a lousa
   for (const [x, z] of [[-9.1, -6.5], [-4.9, -8.6], [-10.6, -10.7], [-6.4, -4.4], [-3.4, -10.7]]) cria({ area: 'sala', tipo: 'sentado', pos: [x + .5, z], rot: -Math.PI / 2 });
   // ---- refeitório: sentados nos bancos, de frente para a mesa
-  for (const [x, z, r] of [[7.2, 5.45, 0], [8.4, 6.95, Math.PI], [13.1, 8.65, 0], [12.2, 10.15, Math.PI], [6.8, 13.35, Math.PI]]) cria({ area: 'refeitorio', tipo: 'sentado', pos: [x, z], rot: r });
+  if (!semRefeitorio) for (const [x, z, r] of [[7.2, 5.45, 0], [8.4, 6.95, Math.PI], [13.1, 8.65, 0], [12.2, 10.15, Math.PI], [6.8, 13.35, Math.PI]]) cria({ area: 'refeitorio', tipo: 'sentado', pos: [x, z], rot: r });
   // ---- pátio
   cria({ area: 'patio', tipo: 'anda', rota: [[24, 6], [36, 6], [36, -6], [24, -6]], comMochila: true });
   cria({ area: 'patio', tipo: 'anda', rota: [[33, -8], [25, -8], [25, 8], [33, 8]] });

@@ -5,7 +5,8 @@ import * as T from './texturas.js';
 
 const ALT = 3.2; // pé-direito
 
-export function criaEscola(cena) {
+export function criaEscola(cena, { baile = false } = {}) {
+  const obstaculos = []; // [x1, z1, x2, z2] onde o Chris e os ajudantes não passam
   const animados = []; // funções chamadas a cada quadro
   // ----- materiais (Lambert = leve no celular)
   const M = {};
@@ -181,7 +182,7 @@ export function criaEscola(cena) {
   animados.push((t) => { telaPc.material.color.setHSL(.36, 1, .35 + (Math.sin(t * 3) > .9 ? .15 : 0)); });
   // carteiras (5 colunas x 4 fileiras), alunos olham para a lousa (-x)
   for (const x of [-10.6, -9.1, -6.4, -4.9, -3.4]) for (const z of [-4.4, -6.5, -8.6, -10.7]) {
-    caixa('madeiraClara', x, .72, z, .55, .04, .6); // tampo
+    caixa('madeiraClara', x, .72, z, .55, .04, .6); obstaculos.push([x - .3, z - .32, x + .8, z + .32]); // tampo
     caixa('metal', x + .25, .36, z - .26, .03, .72, .03); caixa('metal', x + .25, .36, z + .26, .03, .72, .03); caixa('metal', x - .25, .36, z - .26, .03, .72, .03); caixa('metal', x - .25, .36, z + .26, .03, .72, .03);
     caixa('madeiraClara', x + .55, .44, z, .4, .04, .4); caixa('madeiraClara', x + .76, .7, z, .03, .44, .4); // cadeira
     caixa('metal', x + .4, .22, z - .18, .03, .44, .03); caixa('metal', x + .4, .22, z + .18, .03, .44, .03); caixa('metal', x + .72, .22, z - .18, .03, .44, .03); caixa('metal', x + .72, .22, z + .18, .03, .44, .03);
@@ -194,11 +195,25 @@ export function criaEscola(cena) {
   paredeX('paredeRef', 4, 9.2, 2, 1); paredeX('paredeRef', 10.8, 18, 2, 1);
   paredeX('paredeRef', 4, 18, 14, -1); paredeZ('paredeRef', 2, 14, 4, 1); paredeZ('paredeRef', 2, 14, 18, -1);
   for (let x = 6; x <= 16; x += 2.5) { plano('vidro', x, 1.9, 13.98, 1.9, 1.2, 0, Math.PI); caixa('branco', x, 1.9, 14, 1.96, .05, .06); caixa('branco', x, 1.28, 14, 2, .05, .12); }
-  for (const z of [6.2, 9.4, 12.6]) {
-    caixa('madeiraClara', 10.5, .74, z, 9, .05, .85); for (const x of [6.4, 10.5, 14.6]) { caixa('metal', x, .37, z, .06, .72, .5); }
-    for (const s of [-.75, .75]) { caixa('madeiraClara', 10.5, .44, z + s, 9, .05, .3); for (const x of [6.4, 10.5, 14.6]) caixa('metal', x, .21, z + s, .05, .42, .05); }
-    for (let i = 0; i < 6; i++) { const x = 6.5 + Math.random() * 8, s = Math.random() < .5 ? -.25 : .25; caixa('bandeja', x, .78, z + s, .4, .025, .3); caixa('laranja', x - .08, .8, z + s, .1, .02, .1); caixa('branco', x + .1, .84, z + s - .05, .06, .1, .06); }
+  if (!baile) {
+    for (const z of [6.2, 9.4, 12.6]) {
+      caixa('madeiraClara', 10.5, .74, z, 9, .05, .85); for (const x of [6.4, 10.5, 14.6]) { caixa('metal', x, .37, z, .06, .72, .5); }
+      for (const s of [-.75, .75]) { caixa('madeiraClara', 10.5, .44, z + s, 9, .05, .3); for (const x of [6.4, 10.5, 14.6]) caixa('metal', x, .21, z + s, .05, .42, .05); }
+      for (let i = 0; i < 6; i++) { const x = 6.5 + Math.random() * 8, s = Math.random() < .5 ? -.25 : .25; caixa('bandeja', x, .78, z + s, .4, .025, .3); caixa('laranja', x - .08, .8, z + s, .1, .02, .1); caixa('branco', x + .1, .84, z + s - .05, .06, .1, .06); }
+    }
+  } else {
+    // salão do baile: mesas encostadas, pista livre no meio
+    mat('toalha', { color: 0xf6d6e4 }); mat('toalhaBorda', { color: 0xe05a8a }); mat('palco', { map: T.madeira('#7a4a2a') });
+    caixa('madeiraClara', 5.0, .74, 8, .95, .05, 7.6); caixa('toalha', 5.0, .77, 8, 1.05, .015, 7.7); caixa('toalhaBorda', 5.52, .62, 8, .02, .3, 7.7); caixa('toalhaBorda', 5.0, .62, 4.15, 1.05, .3, .02); caixa('toalhaBorda', 5.0, .62, 11.85, 1.05, .3, .02);
+    for (const z of [4.6, 8, 11.4]) caixa('metal', 5.0, .37, z, .5, .72, .06);
+    obstaculos.push([4, 4, 5.75, 12]);
+    // palco do DJ (parede do fundo)
+    caixa('palco', 11, .15, 13.25, 3.6, .3, 1.5); caixa('preto', 11, .31, 12.5, 3.6, .02, .02); obstaculos.push([9.1, 12.4, 12.9, 14]);
+    // caixa de enfeites perto da porta
+    caixa('madeira', 8.2, .3, 3.0, .8, .6, .6); caixa('amarelo', 8.2, .61, 3.0, .82, .03, .62); obstaculos.push([7.75, 2.65, 8.65, 3.35]);
+    quadro(lam(T.placa('ENFEITES', '#ffcf3f', '#5a2a1a', 512, 128)), 8.2, .33, 3.31, .7, .17, 0);
   }
+  obstaculos.push([16.8, 3.9, 18, 12.1]); // balcão
   // balcão de comida
   caixa('metal', 17.3, .5, 8, .9, 1, 8); caixa('metalEsc', 17.3, 1.02, 8, .95, .04, 8.05);
   caixa('vidro', 16.95, 1.3, 8, .04, .5, 7.6); for (let z = 4.6; z <= 11.6; z += 1.2) caixa(['laranja', 'amarelo', 'vermelho', 'folha2'][Math.round(z) % 4], 17.4, 1.08, z, .5, .06, .9);
@@ -245,7 +260,7 @@ export function criaEscola(cena) {
   const frente = new THREE.Mesh(new THREE.BoxGeometry(.05, .5, 1.8), M.metalEsc); frente.position.set(5.42, .9, 0); bus.add(frente);
   for (const [x, z] of [[-2.6, 1.15], [-2.6, -1.15], [3.6, 1.15], [3.6, -1.15]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .3, 16), M.borracha); r.rotation.x = Math.PI / 2; r.position.set(x, .48, z); bus.add(r); }
   caixa('preto', 28, .45, -9.6, 8, .2, 2.42);
-  cena.add(bus);
+  cena.add(bus); obstaculos.push([23.9, -10.9, 33.5, -8.3]); obstaculos.push([-13.2, -5.5, -12, -3.6]);
   // árvores (balançando) e prédios do bairro ao longe
   const arvores = [];
   for (let i = 0; i < 11; i++) {
@@ -308,5 +323,5 @@ export function criaEscola(cena) {
     [6, 0], [10, .2], [10, 2.8], [10.2, 4.35], [15.8, 4.4], [15.8, 8, { olhar: Math.PI / 2, gesto: 'pensar', seg: 3, lugar: 'comida' }], [15.8, 11], [5, 11], [4.9, 7.8], [4.9, 4.4], [9.8, 4.3], [10, 2.6], [10.6, .2],
     [19.4, 0], [21.2, 0], [26, -4.2], [35, -3.6, { olhar: Math.PI / 2, gesto: 'apontar', seg: 3, lugar: 'quadra' }], [37, 3], [30, 7], [24, 4], [21.2, .2], [19.4, 0], [6, -.3], [-6, .3],
   ];
-  return { animados, areas, areaDe, percurso, paredes, materiais: M };
+  return { animados, areas, areaDe, percurso, paredes, obstaculos, materiais: M, ALT };
 }

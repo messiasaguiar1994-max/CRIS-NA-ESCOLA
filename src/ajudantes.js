@@ -1,0 +1,164 @@
+// AJUDANTES DO BAILE: cada diamante traz um colega da escola (com o nome e a foto de quem mandou em
+// cima da cabeça). Ele entra pela porta do refeitório com uma caixinha de enfeite, vai até o lugar,
+// coloca o enfeite (balão, bandeirinha, docinho, luzinha...), comemora e vai embora.
+// No máximo MAX na tela; o resto espera na fila. Muita gente de uma vez: cada um vale por vários.
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { preparaAlvo, converteClip } from './retarget.js';
+
+const MAX = 12;
+const MOLETONS = [0xb8352b, 0x2f5fb3, 0x2e8b57, 0xe0b028, 0x7b3fa0, 0xe86a2a, 0x2b2b2b, 0xd9d4c7, 0x1d6f7a, 0xc2185b];
+const CALCAS = [0x3b5b8c, 0x2a2a2a, 0x6b5a46, 0x8a8f96, 0x2f3d55, 0x4b4f2a];
+const CABELOS = [[.03, .01, .01], [.16, .08, .04], [.32, .2, .1], [.6, .45, .22], [.08, .05, .04]];
+const PELES = [[1, 1, 1], [.86, .74, .64], [.66, .5, .4], [.48, .34, .26]];
+const CAIXAS = [0xe53935, 0x1e88e5, 0x43a047, 0xffb300, 0x8e24aa, 0xf06292];
+const BRACOS = /(Shoulder|Arm|ForeArm|Hand)/;
+const sorteia = (a) => a[Math.floor(Math.random() * a.length)];
+const base = (n) => n.replace(/^mixamorig:?/i, '').replace(/_\d+$/, '');
+
+export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar }) {
+  const modelo = gAluno.scene; modelo.updateMatrixWorld(true);
+  const altBase = new THREE.Box3().setFromObject(modelo, true).getSize(new THREE.Vector3()).y;
+  const fonte = SkeletonUtils.clone(gChris.scene), molde = SkeletonUtils.clone(modelo);
+  const alvo = preparaAlvo(fonte, molde);
+  const clip = {};
+  for (const n of ['andar1', 'andar2', 'colocar', 'feliz', 'danca', 'carregar']) { const c = gChris.animations.find((a) => a.name === n); if (c) clip[n] = converteClip(alvo, fonte, c, 24); }
+  if (clip.carregar) clip.segura = new THREE.AnimationClip('segura', clip.carregar.duration, clip.carregar.tracks.filter((t) => BRACOS.test(base(t.name.split('.')[0]))));
+  const lista = [], fila = [];
+  let proxEntrada = 0, emFesta = false;
+
+  // ---------------- plaquinha com foto e nome (uma textura por pessoa)
+  const rotulos = new Map();
+  function rotulo(nome, foto, n) {
+    const chave = nome + '|' + (n > 1 ? n : '');
+    let r = rotulos.get(chave);
+    if (!r) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 600; const g = c.getContext('2d'); g.scale(2, 2);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const desenha = (img) => {
+        g.clearRect(0, 0, 256, 300);
+        g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(128, 104, 100, 0, 7); g.fill();
+        g.fillStyle = '#ff4f9a'; g.beginPath(); g.arc(128, 104, 94, 0, 7); g.fill();
+        g.save(); g.beginPath(); g.arc(128, 104, 82, 0, 7); g.clip();
+        if (img) { const sz = Math.min(img.width, img.height); g.drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, 46, 22, 164, 164); }
+        else { g.fillStyle = '#3949ab'; g.fillRect(0, 0, 256, 300); g.fillStyle = '#fff'; g.font = 'bold 96px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((nome || '?')[0].toUpperCase(), 128, 108); }
+        g.restore();
+        if (n > 1) { g.fillStyle = '#ffcf3f'; g.beginPath(); g.arc(214, 36, 34, 0, 7); g.fill(); g.strokeStyle = '#1b1b1b'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#1b1b1b'; g.font = `900 ${n > 99 ? 24 : 30}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('x' + n, 214, 38); }
+        const txt = (nome || '').slice(0, 12); g.font = 'bold 46px Arial'; const w = Math.min(254, g.measureText(txt).width + 28);
+        g.fillStyle = 'rgba(17,24,39,.94)'; g.beginPath(); g.roundRect(128 - w / 2, 220, w, 66, 33); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 254, 244);
+        tex.needsUpdate = true;
+      };
+      desenha(null);
+      if (foto) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => desenha(im); im.src = fotoUrl(foto); }
+      r = { tex, n: 0 }; rotulos.set(chave, r);
+    }
+    r.n++;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: r.tex, transparent: true, depthWrite: false, depthTest: false }));
+    sp.scale.set(.5, .5 * 300 / 256, 1); sp.renderOrder = 5; sp.userData.chave = chave;
+    return sp;
+  }
+  function soltaRotulo(sp) { cena.remove(sp); sp.material.dispose(); const r = rotulos.get(sp.userData.chave); if (r && --r.n <= 0) { r.tex.dispose(); rotulos.delete(sp.userData.chave); } }
+
+  // ---------------- um colega
+  const caixaG = new THREE.BoxGeometry(.26, .2, .2);
+  const laco = new THREE.BoxGeometry(.27, .03, .21);
+  function novo(it, n) {
+    const o = SkeletonUtils.clone(modelo); const h = 1.48 + Math.random() * .22; o.scale.multiplyScalar(h / altBase);
+    const cMol = sorteia(MOLETONS), cCal = sorteia(CALCAS), cCab = sorteia(CABELOS), cPel = sorteia(PELES), oculos = Math.random() < .3;
+    o.traverse((m) => {
+      if (!m.isMesh) return; m.frustumCulled = false; const nm = m.material.name || '';
+      if (/0\.006$/.test(nm)) { m.material = m.material.clone(); m.material.color.setHex(cMol); }
+      else if (/0\.003$/.test(nm)) { m.material = m.material.clone(); m.material.color.setHex(cCal); }
+      else if (/^25_part3/.test(nm)) { m.material = m.material.clone(); m.material.color.setRGB(...cCab); }
+      else if (/Mesh-0-0_0\.1_0_0$|part1-Model-0-Mesh-0-0_1_0_0$/.test(nm)) { m.material = m.material.clone(); m.material.color.setRGB(...cPel); }
+      else if (/Mesh-1-1_0\.1_0_0\.002$|7_part2-Model-0-Mesh-1-0_1_0_0\.002$/.test(nm)) m.visible = oculos;
+    });
+    const x0 = 10 + (Math.random() < .5 ? -1 : 1) * (2 + Math.random() * 4), z0 = (Math.random() - .5) * 1.6;
+    o.position.set(x0, 0, z0); o.updateMatrixWorld(true); const y0 = -new THREE.Box3().setFromObject(o, true).min.y; o.position.y = y0; cena.add(o);
+    let maoE = null, maoD = null; o.traverse((b) => { if (b.isBone) { const k = base(b.name); if (k === 'LeftHand') maoE = b; if (k === 'RightHand') maoD = b; } });
+    const mixer = new THREE.AnimationMixer(o);
+    const andar = mixer.clipAction(clip.andar1); andar.play();
+    const segura = clip.segura ? mixer.clipAction(clip.segura) : null; if (segura) { segura.play(); segura.setEffectiveWeight(20); }
+    const caixa = new THREE.Mesh(caixaG, new THREE.MeshStandardMaterial({ color: sorteia(CAIXAS), roughness: .5 }));
+    const fita = new THREE.Mesh(laco, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .4 })); caixa.add(fita); cena.add(caixa);
+    const sp = rotulo(it.nome, it.foto, n); cena.add(sp);
+    const vagaPerto = new THREE.Vector3(7 + Math.random() * 8, 0, 4 + Math.random() * 8);
+    const vaga = baile.reserva(vagaPerto);
+    const hj = { o, mixer, andar, segura, caixa, sp, h, y0, maoE, maoD, nome: it.nome, foto: it.foto, n, vaga, estado: 'entra', t: 0, yaw: 0, vel: 1.41 * h / 1.62 * 1.15,
+      rota: [new THREE.Vector3(10 + (Math.random() - .5) * .8, 0, 1.2), new THREE.Vector3(10 + (Math.random() - .5) * .8, 0, 3.1), new THREE.Vector3(10 + (Math.random() - .5) * 1.5, 0, 4.4), vaga ? vaga.em.clone() : vagaPerto],
+      saida: null, acao: andar };
+    andar.timeScale = 1.15;
+    lista.push(hj); aoChegar && aoChegar(hj);
+    return hj;
+  }
+  function troca(h, nome, loop = true) { const b = h.mixer.clipAction(clip[nome]); if (b === h.acao) return b; b.reset(); b.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1); b.clampWhenFinished = !loop; b.play(); b.crossFadeFrom(h.acao, .3, false); h.acao = b; return b; }
+  function vira(h, a, dt) { let d = a - h.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); h.yaw += d * Math.min(1, dt * 7); }
+  function anda(h, p, dt) {
+    const dx = p.x - h.o.position.x, dz = p.z - h.o.position.z, d = Math.hypot(dx, dz);
+    if (d < .12) return true;
+    vira(h, Math.atan2(dx, dz), dt);
+    const passo = Math.min(d, h.vel * dt); h.o.position.x += dx / d * passo; h.o.position.z += dz / d * passo;
+    return false;
+  }
+  function tira(h) { cena.remove(h.o); cena.remove(h.caixa); h.caixa.material.dispose(); soltaRotulo(h.sp); h.mixer.stopAllAction(); h.o.traverse((m) => { if (m.isMesh && m.material !== modelo.material) m.material.dispose?.(); }); }
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+
+  function update(dt, camera) {
+    const agora = performance.now();
+    if (!emFesta && lista.filter((h) => h.estado !== 'sai').length < MAX && fila.length && agora > proxEntrada) {
+      const it = fila[0];
+      const total = fila.reduce((s, x) => s + x.n, 0);
+      const vale = Math.max(1, Math.ceil(total / 30)); // muita gente na fila: cada um vale por vários
+      const n = Math.min(it.n, vale);
+      novo(it, n); it.n -= n; if (it.n <= 0) fila.shift();
+      proxEntrada = agora + (total > 20 ? 450 : 900);
+      guardaFila();
+    }
+    for (let i = lista.length - 1; i >= 0; i--) {
+      const h = lista[i]; h.t += dt;
+      let comCaixa = false;
+      if (emFesta && h.estado !== 'danca' && h.estado !== 'sai') { h.estado = 'danca'; h.t = 0; troca(h, 'danca').time = Math.random() * 4; h.andar.timeScale = 1; if (h.segura) h.segura.setEffectiveWeight(0); }
+      if (h.estado === 'entra') {
+        comCaixa = true;
+        if (anda(h, h.rota[0], dt)) { h.rota.shift(); if (!h.rota.length) { h.estado = 'vira'; h.t = 0; troca(h, 'feliz'); } }
+      } else if (h.estado === 'vira') {
+        comCaixa = true; vira(h, h.vaga ? h.vaga.yaw : 0, dt);
+        if (h.t > .4) { h.estado = 'coloca'; h.t = 0; troca(h, 'colocar', false); if (h.segura) h.segura.setEffectiveWeight(0); }
+      } else if (h.estado === 'coloca') {
+        comCaixa = h.t < 1.15;
+        if (h.t >= 1.2 && !h.pos) { h.pos = true; if (h.vaga) baile.enfeita(h.vaga); baile.pontua(h.n, h.nome, h.foto); if (h.n > 1) baile.extra(Math.min(h.n - 1, 40)); }
+        if (h.t > 2.4) { h.estado = 'comemora'; h.t = 0; troca(h, 'feliz'); }
+      } else if (h.estado === 'comemora') {
+        if (camera) vira(h, Math.atan2(camera.position.x - h.o.position.x, camera.position.z - h.o.position.z), dt);
+        if (h.t > 1.4) { h.estado = 'sai'; h.t = 0; troca(h, 'andar1'); h.saida = [new THREE.Vector3(10 + (Math.random() - .5), 0, 4.2), new THREE.Vector3(10 + (Math.random() - .5) * .6, 0, 2.9), new THREE.Vector3(10, 0, 1.0), new THREE.Vector3(10 + (Math.random() < .5 ? -1 : 1) * (5 + Math.random() * 5), 0, (Math.random() - .5) * 1.4)]; }
+      } else if (h.estado === 'sai') {
+        if (anda(h, h.saida[0], dt)) { h.saida.shift(); if (!h.saida.length) { tira(h); lista.splice(i, 1); continue; } }
+      } else if (h.estado === 'danca') {
+        if (!emFesta) { h.estado = 'comemora'; h.t = 2; }
+        if (camera) vira(h, Math.atan2(camera.position.x - h.o.position.x, camera.position.z - h.o.position.z), dt);
+      }
+      h.o.rotation.y = h.yaw; h.mixer.update(dt);
+      if (h.segura) h.segura.setEffectiveWeight(comCaixa && (h.estado === 'entra' || h.estado === 'vira') ? 20 : 0);
+      // caixinha nas mãos
+      h.caixa.visible = comCaixa;
+      if (comCaixa && h.maoE && h.maoD) { h.o.updateMatrixWorld(true); h.maoE.getWorldPosition(_a); h.maoD.getWorldPosition(_b); h.caixa.position.copy(_a).add(_b).multiplyScalar(.5); h.caixa.position.y += .06; h.caixa.rotation.y = h.yaw; }
+      // plaquinha em cima da cabeça
+      h.sp.position.set(h.o.position.x, h.h + .42, h.o.position.z);
+      if (camera) { const d = camera.position.distanceTo(h.sp.position); h.sp.material.opacity = Math.max(0, Math.min(1, (d - 1.6) / 1.4)); h.sp.visible = h.sp.material.opacity > .02; h.o.visible = camera.position.distanceTo(h.o.position.clone().setY(camera.position.y)) > .55; }
+    }
+  }
+  // a fila fica guardada (se o jogo reabrir, ninguém perde a vez)
+  function guardaFila() { try { localStorage.setItem('chris_filaAjudantes', JSON.stringify(fila.slice(0, 200))); } catch { } }
+  try { const f = JSON.parse(localStorage.getItem('chris_filaAjudantes') || '[]'); if (Array.isArray(f)) for (const x of f) if (x && x.n > 0) fila.push(x); } catch { }
+  function chega(nome, foto, n) {
+    n = Math.max(1, Math.round(n || 1));
+    const ult = fila[fila.length - 1]; if (ult && ult.nome === nome) ult.n += n; else fila.push({ nome, foto, n });
+    guardaFila();
+  }
+  return {
+    chega, update, lista, fila,
+    festa(on) { emFesta = on; },
+    get esperando() { return fila.reduce((s, x) => s + x.n, 0); },
+  };
+}

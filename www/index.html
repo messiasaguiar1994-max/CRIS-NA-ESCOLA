@@ -1,76 +1,111 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Chris na Escola</title>
+<title>Chris no Baile da Escola</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
-#jogo{position:fixed;inset:0;display:block}
-#carregando{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);color:#fff;font:700 15px system-ui;text-shadow:0 1px 3px #000;z-index:3}
-/* bilhete com o comentário (papel de caderno com fita) */
-#bilhete{position:fixed;top:30%;left:50%;width:min(72vw,300px);transform:translate(-50%,-100%) scale(.6);opacity:0;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s;z-index:2;pointer-events:none;
-background:#fffdf3 repeating-linear-gradient(#fffdf3 0 21px,#b9d3ee 21px 22px);border:3px solid #151515;border-radius:16px;box-shadow:3px 4px 0 rgba(0,0,0,.35);padding:8px 11px}
-#bilhete::after{content:"";position:absolute;left:50%;bottom:-17px;margin-left:-11px;border:11px solid transparent;border-top:14px solid #151515;border-bottom:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0f;font-family:system-ui,Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+/* palco em pé (9:16), no meio da janela: é o que vai para a live */
+#palco{position:absolute;left:50%;top:0;transform:translateX(-50%);overflow:hidden;background:#000;--u:4px}
+#jogo{position:absolute;inset:0;display:block;width:100%;height:100%}
+#carregando{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);color:#fff;font:700 calc(var(--u)*3.4) system-ui;text-shadow:0 1px 3px #000;z-index:3;white-space:nowrap}
+/* barra do baile */
+#meta{position:absolute;left:calc(var(--u)*2.5);top:calc(var(--u)*2.5);width:calc(var(--u)*58);z-index:4;pointer-events:none;color:#fff;text-shadow:0 calc(var(--u)*.25) 0 #000,0 0 calc(var(--u)*1) rgba(0,0,0,.7)}
+#meta .tit{font:900 calc(var(--u)*4) Impact,"Arial Black",sans-serif;letter-spacing:.03em;color:#ffe066}
+#meta .barra{position:relative;margin-top:calc(var(--u)*1);height:calc(var(--u)*5.2);border-radius:99px;background:rgba(0,0,0,.55);border:calc(var(--u)*.6) solid #fff;overflow:hidden;box-shadow:0 0 calc(var(--u)*1.6) rgba(255,80,160,.6)}
+#meta .ench{position:absolute;left:0;top:0;bottom:0;width:2%;background:linear-gradient(90deg,#ff4f9a,#ffcf3f,#43e97b,#38bdf8,#a855f7);background-size:calc(var(--u)*58) 100%;transition:width .6s cubic-bezier(.2,1.3,.4,1)}
+#meta .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 calc(var(--u)*3.4) "Arial Black",Arial,sans-serif}
+#meta .prox{margin-top:calc(var(--u)*1);font:800 calc(var(--u)*2.9) system-ui}
+#meta .cont{font:700 calc(var(--u)*2.5) system-ui;opacity:.9}
+/* streamer Chico (igual ao do jogo do Luga) */
+#streamer{position:absolute;right:calc(var(--u)*2);top:calc(var(--u)*2);width:calc(var(--u)*33);height:calc(var(--u)*33);border-radius:50%;overflow:hidden;background:#120b2a;border:calc(var(--u)*.8) solid #fff;box-shadow:0 calc(var(--u)*.6) calc(var(--u)*2) rgba(0,0,0,.45),0 0 0 calc(var(--u)*.35) #7b5cff;box-sizing:border-box;z-index:5}
+#st-img,#st-corpo,#st-cabeca{position:absolute;inset:0;background:url(img/streamer_aberto.webp) 0 0/100% 100% no-repeat}
+#st-corpo{transform-origin:50% 100%;will-change:transform;-webkit-mask-image:radial-gradient(ellipse 60% 32% at 50% 95%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 60% 32% at 50% 95%,#000 70%,transparent 100%)}
+#st-cabeca{transform-origin:50% 78%;will-change:transform;-webkit-mask-image:radial-gradient(ellipse 44% 50% at 50% 42%,#000 76%,transparent 100%);mask-image:radial-gradient(ellipse 44% 50% at 50% 42%,#000 76%,transparent 100%)}
+.st-luz{position:absolute;border-radius:50%;pointer-events:none;mix-blend-mode:screen;opacity:0}
+.st-fone{top:38%;width:12%;height:26%;background:radial-gradient(closest-side,rgba(60,230,255,.9),rgba(0,200,255,0))}
+.st-fone.e{left:4%}.st-fone.d{left:84%}
+#st-nome{position:absolute;right:calc(var(--u)*2);width:calc(var(--u)*33);top:calc(var(--u)*33);display:flex;justify-content:center;z-index:6;pointer-events:none;font:900 calc(var(--u)*4.2) "Arial Black",Arial,sans-serif;color:#fff;letter-spacing:.03em;text-shadow:0 calc(var(--u)*.3) 0 #000,0 0 calc(var(--u)*1) rgba(0,0,0,.6)}
+#st-nome b{color:#ff3b3b;font-size:.6em;margin-right:.35em;align-self:center;animation:pisca 1.4s infinite}
+@keyframes pisca{50%{opacity:.2}}
+/* legenda (estilo "Desejos dos espectadores") */
+#desejos{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--u)*10.5);z-index:4;display:flex;flex-wrap:nowrap;align-items:center;gap:calc(var(--u)*1.2);pointer-events:none;white-space:nowrap}
+#desejos .tt{display:none}
+#desejos .d{display:flex;align-items:center;gap:calc(var(--u)*1);background:rgba(0,0,0,.34);border-radius:calc(var(--u)*3);padding:calc(var(--u)*.7) calc(var(--u)*1.8) calc(var(--u)*.7) calc(var(--u)*.8);color:#fff;font:800 calc(var(--u)*2.6) system-ui;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+#desejos img{width:calc(var(--u)*6);height:calc(var(--u)*6);object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+/* comentário em cima da cabeça */
+#bilhete{position:absolute;top:30%;left:50%;width:calc(var(--u)*64);transform:translate(-50%,-100%) scale(.6);opacity:0;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s;z-index:3;pointer-events:none;box-sizing:border-box;
+background:#fffdf3 repeating-linear-gradient(#fffdf3 0 calc(var(--u)*4.8),#b9d3ee calc(var(--u)*4.8) calc(var(--u)*5));border:calc(var(--u)*.7) solid #151515;border-radius:calc(var(--u)*3.6);box-shadow:calc(var(--u)*.7) calc(var(--u)*.9) 0 rgba(0,0,0,.35);padding:calc(var(--u)*1.8) calc(var(--u)*2.4)}
+#bilhete::after{content:"";position:absolute;left:50%;bottom:calc(var(--u)*-3.8);margin-left:calc(var(--u)*-2.4);border:calc(var(--u)*2.4) solid transparent;border-top:calc(var(--u)*3.1) solid #151515;border-bottom:0}
 #bilhete.vis{transform:translate(-50%,-100%) scale(1);opacity:1}
-#bilhete .fita{display:none}
-#bilhete .lin{display:flex;align-items:center;gap:10px}
-#bilhete .av{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #2b2b2b;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:24px}
-#bilhete .tx{flex:1;min-width:0;color:#1f2a44;font:16px/1.25 "Comic Sans MS","Comic Neue","Segoe Print",cursive}
-#bilhete .tx b{display:block;font:800 14px system-ui;color:#b3261e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bilhete .lin{display:flex;align-items:center;gap:calc(var(--u)*2.2)}
+#bilhete .av{width:calc(var(--u)*9);height:calc(var(--u)*9);border-radius:50%;object-fit:cover;flex:none;border:calc(var(--u)*.7) solid #2b2b2b;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*5)}
+#bilhete .tx{flex:1;min-width:0;color:#1f2a44;font:calc(var(--u)*3.6)/1.25 "Comic Sans MS","Comic Neue","Segoe Print",cursive}
+#bilhete .tx b{display:block;font:800 calc(var(--u)*3.1) system-ui;color:#b3261e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bilhete .tx span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#bilhete .gift{width:44px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-#bilhete .x{font:900 15px system-ui;color:#b3261e}
-/* balão de fala do Chris */
-#resposta{display:none!important;position:fixed;left:50%;bottom:calc(9% + env(safe-area-inset-bottom));width:min(86vw,380px);transform:translate(-50%,30px) scale(.9);opacity:0;transition:all .35s;z-index:2;
-background:#fff;color:#151515;border:3px solid #151515;border-radius:18px;padding:10px 14px;font:700 17px/1.3 system-ui,Arial;box-shadow:4px 5px 0 rgba(0,0,0,.35);text-align:center}
-#resposta::after{content:"";position:absolute;left:50%;top:-16px;margin-left:-10px;border:9px solid transparent;border-bottom:14px solid #151515}
-body.teste #resposta{bottom:calc(150px + env(safe-area-inset-bottom))}
-#resposta.vis{transform:translate(-50%,0) scale(1);opacity:1}
-/* lugar da escola */
-#lugar{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;background:#24473b;color:#f4f1e4;border:4px solid #8a6a40;border-radius:4px;padding:5px 10px;font:20px "Comic Sans MS","Segoe Print",cursive;opacity:0;transform:translateY(20px);transition:all .5s}
+#bilhete .gift{width:calc(var(--u)*10);height:calc(var(--u)*10);object-fit:contain;flex:none}
+#bilhete .x{font:900 calc(var(--u)*3.4) system-ui;color:#b3261e}
+#lugar{position:absolute;left:calc(var(--u)*2.5);bottom:calc(var(--u)*3);z-index:3;background:#24473b;color:#f4f1e4;border:calc(var(--u)*.9) solid #8a6a40;border-radius:4px;padding:calc(var(--u)*1) calc(var(--u)*2.2);font:calc(var(--u)*4.2) "Comic Sans MS","Segoe Print",cursive;opacity:0;transform:translateY(20px);transition:all .5s}
 #lugar.vis{opacity:1;transform:none}
- /* faixa fixa e discreta */
-#converse{position:fixed;left:50%;top:calc(8.5% + env(safe-area-inset-top));transform:translateX(-50%);z-index:2;white-space:nowrap;background:rgba(0,0,0,.38);color:#fff;font:700 13px system-ui;padding:5px 12px;border-radius:999px;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
-/* legenda estilo "Desejos dos espectadores" */
-#desejos{position:fixed;right:8px;top:30%;z-index:2;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-#desejos .d{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.28);border-radius:14px;padding:4px 10px 4px 5px;color:#fff;font:800 12px system-ui;text-shadow:0 1px 2px rgba(0,0,0,.7)}
-#desejos .ic{display:flex}#desejos img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
-#estado{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;background:rgba(0,0,0,.72);color:#fff;padding:8px 14px;border-radius:12px;font:600 13px system-ui;max-width:80vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s}
+#converse{position:absolute;left:50%;bottom:calc(var(--u)*3);transform:translateX(-50%);z-index:3;white-space:nowrap;background:rgba(0,0,0,.38);color:#fff;font:700 calc(var(--u)*2.8) system-ui;padding:calc(var(--u)*1.1) calc(var(--u)*2.6);border-radius:999px;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
+/* festa: agradecimento aos ajudantes */
+#festa{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:all .5s cubic-bezier(.2,1.4,.4,1);z-index:6;pointer-events:none;width:calc(var(--u)*80);text-align:center;color:#fff}
+#festa.vis{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#festa h1{margin:0;font:900 calc(var(--u)*8) Impact,"Arial Black",sans-serif;color:#ffe066;text-shadow:0 calc(var(--u)*.6) 0 #b3261e,0 0 calc(var(--u)*3) #ff4f9a}
+#festa h2{margin:calc(var(--u)*1) 0 calc(var(--u)*2);font:800 calc(var(--u)*3.6) system-ui;text-shadow:0 2px 3px #000}
+#festa .gente{display:flex;justify-content:center;flex-wrap:wrap;gap:calc(var(--u)*2)}
+#festa .p{width:calc(var(--u)*14);font:800 calc(var(--u)*2.6) system-ui;text-shadow:0 1px 2px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#festa .p img,#festa .p i{display:block;margin:0 auto calc(var(--u)*.8);width:calc(var(--u)*12);height:calc(var(--u)*12);border-radius:50%;object-fit:cover;border:calc(var(--u)*.7) solid #ffcf3f;background:#3949ab;font:900 calc(var(--u)*6)/calc(var(--u)*12) system-ui;font-style:normal}
+.confete{position:absolute;z-index:6;width:calc(var(--u)*1.3);height:calc(var(--u)*2.1);border-radius:2px;pointer-events:none;animation:cai 3s ease-in both}
+@keyframes cai{from{transform:translateY(-10vh) rotate(0)}to{transform:translateY(110vh) rotate(720deg)}}
+#aviso2{position:absolute;left:50%;top:62%;transform:translateX(-50%);z-index:6;background:rgba(0,0,0,.6);color:#fff;font:800 calc(var(--u)*3.2) system-ui;padding:calc(var(--u)*1.2) calc(var(--u)*3);border-radius:99px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#aviso2.vis{opacity:1}
+#estado{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;background:rgba(0,0,0,.72);color:#fff;padding:calc(var(--u)*1.6) calc(var(--u)*3);border-radius:12px;font:600 calc(var(--u)*2.8) system-ui;width:max-content;max-width:80%;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s}
 #estado.vis{opacity:1}#estado.ok{background:rgba(20,110,60,.85)}
-#engrenagem{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:18px;opacity:.35}
-#botoesTeste{position:fixed;left:50%;bottom:calc(60px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:none;gap:6px;flex-wrap:wrap;justify-content:center;width:94vw}
+#engrenagem{position:absolute;bottom:calc(var(--u)*1);right:calc(var(--u)*1);z-index:8;width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:calc(var(--u)*3.4);opacity:.25;cursor:pointer}
+#botoesTeste{position:absolute;left:50%;bottom:calc(var(--u)*22);transform:translateX(-50%);z-index:8;display:none;gap:6px;flex-wrap:wrap;justify-content:center;width:94%}
 #botoesTeste input{flex:1 1 100%;padding:8px;border-radius:8px;border:0;font-size:14px}
-#botoesTeste button{padding:8px 10px;border-radius:8px;border:0;background:#ffcf3f;font:800 13px system-ui}
+#botoesTeste button{padding:7px 9px;border-radius:8px;border:0;background:#ffcf3f;font:800 12px system-ui;cursor:pointer}
 /* tela inicial */
-#inicio{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:linear-gradient(#24473b,#15291f)}
-#cartao{width:min(88vw,360px);background:#fffdf3 repeating-linear-gradient(#fffdf3 0 25px,#b9d3ee 25px 26px);border-left:5px solid #e48b8b;padding:22px 18px 18px 22px;border-radius:4px;box-shadow:0 12px 30px rgba(0,0,0,.6);transform:rotate(-1.2deg)}
+#inicio{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:linear-gradient(#3a1747,#140a1f)}
+#cartao{width:min(88vw,380px);background:#fffdf3 repeating-linear-gradient(#fffdf3 0 25px,#b9d3ee 25px 26px);border-left:5px solid #e48b8b;padding:20px 18px 16px 22px;border-radius:4px;box-shadow:0 12px 30px rgba(0,0,0,.6);transform:rotate(-1.2deg)}
 #cartao h1{margin:0;font:900 30px/1 Impact,"Arial Black",sans-serif;color:#b3261e;letter-spacing:1px;text-shadow:2px 2px 0 #ffcf3f}
-#cartao h2{margin:4px 0 16px;font:18px "Comic Sans MS","Segoe Print",cursive;color:#1f3b70}
-#cartao label{display:block;font:700 13px system-ui;color:#333;margin:10px 0 4px}
-#cartao input{width:100%;box-sizing:border-box;padding:11px;border:2px solid #1f2a44;border-radius:8px;font:16px system-ui;background:#fff}
-#cartao button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:10px;font:900 16px system-ui;cursor:pointer}
+#cartao h2{margin:4px 0 12px;font:18px "Comic Sans MS","Segoe Print",cursive;color:#1f3b70}
+#cartao label{display:block;font:700 13px system-ui;color:#333;margin:8px 0 4px}
+#cartao input{width:100%;box-sizing:border-box;padding:10px;border:2px solid #1f2a44;border-radius:8px;font:16px system-ui;background:#fff}
+#cartao button{width:100%;margin-top:9px;padding:12px;border:0;border-radius:10px;font:900 16px system-ui;cursor:pointer}
+#cartao .teclas{font:13px/1.45 system-ui;color:#333;background:#fff8d6;border:1px dashed #b08a14;border-radius:8px;padding:7px 9px;margin-top:10px}
+#cartao .teclas b{display:inline-block;min-width:16px;padding:0 5px;border:1px solid #555;border-radius:4px;background:#fff;font:700 12px monospace;text-align:center}
 #btnLive{background:#b3261e;color:#fff;box-shadow:0 4px 0 #6d140f}
 #btnTeste{background:#ffcf3f;color:#222;box-shadow:0 4px 0 #b08a14}
-#btnConfig{background:none!important;color:#1f3b70;font:700 13px system-ui!important;padding:8px!important;text-decoration:underline}
+#btnConfig{background:none!important;color:#1f3b70;font:700 13px system-ui!important;padding:6px!important;text-decoration:underline}
 #config{display:none}#srvOk{font:12px system-ui;color:#1f3b70;margin-top:6px;min-height:14px}
 #aviso{color:#b3261e;font:700 13px system-ui;margin-top:6px;min-height:14px}
-#btnSalvarSrv{background:#1f3b70;color:#fff}
+#btnSalvarSrv,#btnZerar{background:#1f3b70!important;color:#fff}
 </style></head>
 <body>
-<canvas id="jogo"></canvas>
-<div id="carregando">Carregando a escola…</div>
-<div id="bilhete"></div>
-<div id="resposta"></div>
-<div id="lugar"></div>
-<div id="estado"></div>
-<div id="converse">💬 Converse com o Chris aqui no chat</div>
-<div id="desejos">
-  <div class="d"><span class="ic"><img src="img/rosa.png" alt=""><img src="img/rosa-branca.png" alt=""></span><b>Dança</b></div>
-  <div class="d"><span class="ic"><img src="img/fingerheart.png" alt=""></span><b>Torta na cara</b></div>
+<div id="palco">
+  <canvas id="jogo"></canvas>
+  <div id="carregando">Enfeitando a escola…</div>
+  <div id="meta"><div class="tit">🎉 BAILE DA ESCOLA</div><div class="barra"><div class="ench"></div><div class="num">0%</div></div><div class="prox"></div><div class="cont"></div></div>
+  <div id="streamer"><div id="st-img"></div><div id="st-corpo"></div><div id="st-cabeca"></div><i class="st-luz st-fone e"></i><i class="st-luz st-fone d"></i></div>
+  <div id="st-nome"><b>●</b> Chico</div>
+  <div id="desejos">
+    <div class="tt">Ajudantes do baile</div>
+    <div class="d"><img src="img/rosa.png" alt=""><span>1 ajudante</span></div>
+    <div class="d"><img src="img/fingerheart.png" alt=""><span>Torta + 5 ajudantes</span></div>
+    <div class="d"><img src="img/capivara.webp" alt=""><span>30 ajudantes</span></div>
+  </div>
+  <div id="bilhete"></div>
+  <div id="lugar"></div>
+  <div id="converse">💬 Converse com o Chris aqui no chat</div>
+  <div id="festa"></div>
+  <div id="aviso2"></div>
+  <div id="estado"></div>
+  <button id="engrenagem" title="Configurações">⚙</button>
+  <div id="botoesTeste"><input id="tTexto" placeholder="Escreva um comentário de teste"><button id="tComentario">Comentar</button><button id="tRosa">Rosa (1)</button><button id="tTorta">Finger heart (5)</button><button id="tCapivara">Capivara (30)</button><button id="tGrande">Presentão (500)</button><button id="tFesta">Pular p/ 99%</button></div>
 </div>
-<button id="engrenagem" title="Configurações">⚙</button>
-<div id="botoesTeste"><input id="tTexto" placeholder="Escreva um comentário de teste"><button id="tComentario">Comentar</button><button id="tRosa">Rosa</button><button id="tTorta">Finger heart</button><button id="tGrande">Outro presente</button></div>
 <div id="inicio"><div id="cartao">
-  <h1>CHRIS NA ESCOLA</h1><h2>corredores de 1984 · ao vivo</h2>
+  <h1>CHRIS NO BAILE</h1><h2>enfeite o baile da escola · ao vivo</h2>
   <label for="usu">@ do TikTok que vai fazer a live</label>
   <input id="usu" placeholder="seu_arroba" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="cod">Código de acesso</label>
@@ -78,8 +113,9 @@ body.teste #resposta{bottom:calc(150px + env(safe-area-inset-bottom))}
   <div id="aviso"></div>
   <button id="btnLive">▶ CONECTAR NA LIVE</button>
   <button id="btnTeste">MODO TESTE</button>
-  <button id="btnConfig">Configurações (endereço do servidor)</button>
-  <div id="config"><label for="srv">Endereço do servidor (Render)</label><input id="srv" placeholder="https://chris-na-escola.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnSalvarSrv">Salvar e testar</button><div id="srvOk"></div></div>
+  <div class="teclas"><b>W</b><b>A</b><b>S</b><b>D</b> andar &nbsp; <b>Espaço</b> pular &nbsp; <b>Shift</b> abaixar<br><b>E</b> colocar enfeite &nbsp; <b>P</b> piloto automático (liga/desliga)<br>Sem mexer no teclado por 1 minuto, o piloto automático liga sozinho.</div>
+  <button id="btnConfig">Configurações</button>
+  <div id="config"><label for="srv">Endereço do servidor (Render)</label><input id="srv" placeholder="https://cris-na-escola.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnSalvarSrv">Salvar e testar</button><div id="srvOk"></div><button id="btnZerar">Recomeçar o baile do zero</button></div>
 </div></div>
 <script src="config.js"></script>
 <script src="lib/socket.io.min.js"></script>

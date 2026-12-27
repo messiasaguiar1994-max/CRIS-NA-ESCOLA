@@ -50,3 +50,21 @@ export const AGRADECE_PRONTO = [
   (n) => `Obrigado, ${n}! Minha mãe vai achar que eu aprontei alguma coisa pra merecer isso.`,
   (n) => `Nossa, ${n}! Isso é mais do que meu pai me dá de mesada no ano inteiro!`,
 ];
+
+// baile da escola: ele fala sozinho enquanto enfeita o refeitório
+export const MONOLOGOS_BAILE = [
+  ['Esse balão aqui tá meio murcho... igual minhas chances de dançar com alguém nesse baile.', 'ombros'],
+  ['Se eu deixar cair um docinho, meu pai vai saber. Ele contou todos antes de sair de casa.', 'facepalm'],
+  ['Bandeirinha torta não, hein! A diretora disse que quer o baile perfeito. Perfeito é uma palavra forte.', 'pensar'],
+  ['O Greg disse que vem ajudar. O Greg tá atrasado. O Greg sempre tá atrasado quando tem trabalho.', 'ombros'],
+  ['Eu treinei um passo de dança no espelho. Minha mãe viu e perguntou se eu tava passando mal.', 'danca'],
+  ['Minha mãe disse: "Chris, se você sujar essa roupa antes do baile, não precisa nem voltar." Então eu enfeito com muito cuidado.', 'cintura'],
+  ['O Drew nem ajudou e já tem três pessoas querendo dançar com ele. Como é que pode?', 'cintura'],
+  ['Essas luzinhas piscando são lindas. Meu pai ia dizer que é dinheiro piscando na conta de luz.', 'facepalm'],
+  ['Se o Caruso estragar esse baile, eu juro que... eu juro que vou ficar muito chateado. Bem longe dele.', 'susto'],
+  ['Mais um balão no teto... se eu soltar sem querer, ele vai embora igual minha mesada.', 'olhar'],
+  ['A Tonya falou que vai contar pra minha mãe que eu comi um brigadeiro da mesa. Eu só cheirei!', 'cintura'],
+  ['Quando esse salão ficar pronto, vai ser o baile mais maneiro de 1984. Ou pelo menos dessa rua.', 'comemorar'],
+  ['Olha esse globo de luz... quer dizer, ainda não tem globo. Mas vai ter. Tem que ter!', 'apontar'],
+  ['Eu ensaiei o que vou falar quando chamar alguém pra dançar. Esqueci tudo. Ótimo.', 'pensar'],
+];

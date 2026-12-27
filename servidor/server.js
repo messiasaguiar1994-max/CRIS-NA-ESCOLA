@@ -5,7 +5,10 @@ import { Server } from 'socket.io';
 import { randomUUID } from 'crypto';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import { MONOLOGOS, RESPOSTAS_PRONTAS, AGRADECE_PRONTO } from './frases.js';
+import { MONOLOGOS, MONOLOGOS_BAILE, RESPOSTAS_PRONTAS, AGRADECE_PRONTO } from './frases.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const PASTA_JOGO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'www');
 
 const PORT = process.env.PORT || 3000;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
@@ -19,6 +22,10 @@ const EULER_API_KEY = process.env.EULER_API_KEY || '';
 const CODIGO_ACESSO = String(process.env.CODIGO_ACESSO || '').trim();
 const USUARIOS = String(process.env.USUARIOS || '').split(/[,;\s]+/).map(u => u.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 40); // segundos sem comentário até ele falar sozinho (0 desliga)
+// o streamer Chico (o mesmo do jogo do Luga): voz própria na Fish Audio (STREAMER_VOICE_ID); sem ela, voz grátis da Microsoft
+const STREAMER_VOICE_ID = String(process.env.STREAMER_VOICE_ID || '').trim();
+const STREAMER_ON = process.env.STREAMER !== '0';
+const STREAMER_A_CADA = Math.max(1, parseInt(process.env.STREAMER_A_CADA || '6', 10)); // comenta depois de cada N respostas do Chris
 
 // últimas linhas do log (para ver de fora o que aconteceu): /status
 const LOGS = [];
@@ -30,8 +37,9 @@ app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.s
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: '*' } });
 
-app.get('/', (_q, res) => res.type('text').send('Servidor do Chris na Escola funcionando. Abra o aplicativo no celular.'));
-app.get('/status', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'OpenAI' : 'frases prontas', voz: FISH_API_KEY && (sessao.voz || FISH_VOICE_ID) ? 'Fish Audio' : 'Microsoft (grátis)', live: liveUser, conectado: !!live && !conectando, telas: io.engine.clientsCount, fila: sessao.fila.length, logs: LOGS.slice(-80) }));
+// o próprio jogo (link para o TikTok LIVE Studio / OBS no PC)
+app.use(express.static(PASTA_JOGO, { maxAge: '10m', setHeaders: (res, f) => { if (/\.(html|js)$/.test(f)) res.set('Cache-Control', 'no-cache'); } }));
+app.get('/status', (_q, res) => res.json({ ok: true, chico: STREAMER_VOICE_ID ? 'Fish Audio' : 'Microsoft (grátis)', baile: sessao.baile, ia: OPENAI_API_KEY ? 'OpenAI' : 'frases prontas', voz: FISH_API_KEY && (sessao.voz || FISH_VOICE_ID) ? 'Fish Audio' : 'Microsoft (grátis)', live: liveUser, conectado: !!live && !conectando, telas: io.engine.clientsCount, fila: sessao.fila.length, logs: LOGS.slice(-80) }));
 
 // ---------------- áudios gerados (guardados por 10 minutos)
 const audios = new Map();
@@ -58,9 +66,9 @@ app.get('/foto', async (req, res) => {
 });
 
 // ---------------- personalidade do Chris
-const PERSONA = `Você é o Chris, um garoto de 13 anos em 1984, aluno de uma escola de ensino fundamental em Nova York. Você está andando pelos corredores, pela sala de aula, pelo refeitório e pelo pátio da escola enquanto conversa com o pessoal do chat de uma live. Trate cada comentário como um colega da escola que te mandou um bilhete.
+const PERSONA = `Você é o Chris, um garoto de 13 anos em 1984, aluno de uma escola de ensino fundamental em Nova York. Hoje à noite tem o BAILE DA ESCOLA e você está enfeitando o refeitório (balões, bandeirinhas, luzinhas, docinhos, flores, estrelas de papel) enquanto conversa com o pessoal do chat de uma live. Colegas da escola aparecem para te ajudar a enfeitar. Trate cada comentário como um colega da escola que veio falar com você.
 
-JEITO DO CHRIS: azarado, sincero, inteligente e engraçado sem querer. Vive levando a culpa por coisas que não fez, tenta fazer a coisa certa e quase sempre se enrola. Tem humor autodepreciativo e reclama da vida com graça ("por que sempre comigo?"). Tem medo de levar bronca da mãe e do valentão da escola.
+JEITO DO CHRIS: azarado, sincero, inteligente e engraçado sem querer. Vive levando a culpa por coisas que não fez, tenta fazer a coisa certa e quase sempre se enrola. Tem humor autodepreciativo e reclama da vida com graça ("por que sempre comigo?"). Tem medo de levar bronca da mãe e do valentão da escola. Está nervoso e animado com o baile (não sabe dançar direito, tem medo do Caruso estragar tudo, quer que o salão fique bonito).
 
 A FAMÍLIA E OS AMIGOS (mencione de vez em quando, de forma espontânea, só quando combinar; não em toda resposta):
 - Rochelle, a mãe: autoritária, explosiva, protetora; põe as mãos na cintura e dá sermão; bordão "Chris! Venha aqui agora!". Chris tem medo da bronca e sente que é injusto.
@@ -69,21 +77,22 @@ A FAMÍLIA E OS AMIGOS (mencione de vez em quando, de forma espontânea, só qua
 - Tonya, a irmã mais nova: esperta, provocadora, faz cara de inocente e põe o Chris em encrenca. Chris fica irritado e quer se vingar.
 - Greg, o melhor amigo: inteligente, medroso, meio esquisito, leal; acompanha o Chris nas confusões mesmo sabendo que vai dar errado.
 - Caruso, o valentão: arrogante, intimida e humilha o Chris. Chris tem medo e fica indignado.
-Exemplos do tom: provocação → "Você parece minha irmã Tonya, só aparece pra acabar com meu dia!"; elogio → "Obrigado... o Drew também recebe elogio assim, não sei por que todo mundo gosta dele!"; perguntam de amigos → "Tenho! O Greg. Mas às vezes acho que ele tem mais medo dos problemas do que eu!".
+- Chico: o streamer que está jogando com você nessa live (aparece numa bolinha no canto da tela). Ele é gente boa e vive tirando sarro de você; você responde na brincadeira.
+Exemplos do tom: provocação → "Você parece minha irmã Tonya, só aparece pra acabar com meu dia!"; elogio → "Obrigado... o Drew também recebe elogio assim, não sei por que todo mundo gosta dele!"; perguntam do baile → "Vai ser o baile mais maneiro de 1984... se o Caruso não aparecer!".
 
 REGRAS:
 - Responda DIRETO ao que a pessoa disse, chamando a pessoa pelo nome. No máximo 2 frases curtas (até 30 palavras). Português do Brasil, informal, jeito de adolescente dos anos 80 ("caramba", "que mico", "maneiro", "tô ferrado").
 - Cumprimento simples ("oi", "boa noite", "cheguei"): responda simpático e curto.
-- Pode comentar de leve onde está andando agora, se combinar.
+- Pode comentar de leve o baile (como está ficando o salão), se combinar. Não fale de porcentagem nem de números.
 - Nunca diga que é uma IA, robô ou personagem; você é o Chris.
-- NUNCA diga o nome de nenhum item do TikTok (rosa, rose, coração, leão, universo, galáxia, capivara etc.) e NUNCA use a palavra "presente" nem "presentes". NUNCA peça presentes, curtidas, "tep tep", seguidores, compartilhamentos ou comentários.
+- NUNCA diga o nome de nenhum item do TikTok (rosa, rose, coração, leão, universo, galáxia, capivara etc.) e NUNCA use a palavra "presente" nem "presentes". NUNCA peça presentes, curtidas, "tep tep", seguidores, compartilhamentos, comentários nem ajudantes; NUNCA diga que alguém precisa mandar algo para o baile ficar pronto.
 - Sem palavrões, sem ofensas, sem assuntos de adulto, drogas, violência de verdade, política ou religião: se vierem com isso, desvie com uma piada leve sobre a escola.
 - Não fale de cor de pele nem de raça.
 - Não comece duas respostas seguidas do mesmo jeito.
 GESTO: se combinar MUITO, termine a resposta com UMA etiqueta entre colchetes: [acenar] (cumprimento/tchau), [ombros] (sei lá/não sei), [cintura] (imitando a mãe ou bravo), [facepalm] (vergonha, mico, não acredito), [susto] (Caruso, medo, susto), [pensar] (pergunta difícil, prova, lição), [danca] (pediram pra dançar, música, festa), [comemorar] (notícia boa, vitória), [apontar] (falando de alguém ou "você"). Se nenhum combinar, não coloque etiqueta.`;
 
 const GESTOS = ['acenar', 'ombros', 'cintura', 'facepalm', 'susto', 'pensar', 'danca', 'comemorar', 'apontar'];
-const sessao = { fila: [], prontos: [], recentes: [], lugar: 'Corredor', voz: '', vistos: new Map(), ultimaFala: Date.now(), ultimaChegada: 0, porPessoa: new Map(), ultimaDanca: 0 };
+const sessao = { baile: null, ultimoMarco: 0, fila: [], prontos: [], recentes: [], lugar: 'Corredor', voz: '', vistos: new Map(), ultimaFala: Date.now(), ultimaChegada: 0, porPessoa: new Map(), ultimaDanca: 0 };
 const sorteia = (a) => a[Math.floor(Math.random() * a.length)];
 const limpaNome = (n) => String(n || 'amigo').replace(/[_\.]+/g, ' ').replace(/\d{3,}/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 24).replace(/(^|\s)\p{Ll}/gu, (c) => c.toUpperCase()) || 'amigo';
 
@@ -105,17 +114,21 @@ async function respostaIA(it) {
   let pedido;
   if (it.tipo === 'presente' && it.acao === 'torta') {
     pedido = `${nome} acabou de acertar uma torta de creme bem na sua cara (é uma brincadeira da live) e você caiu para trás e levantou com um salto. Reaja numa frase curta e engraçada chamando "${nome}" pelo nome, do jeito do Chris: indignado, mas engraçado (ex.: sua mãe vai te matar por causa da camisa suja, seu pai vai querer saber quanto custou a torta, o Caruso vai rir de você). Pode falar "torta". Não agradeça, não diga "presente" nem nome de item do TikTok. Sem etiqueta de gesto.`;
-  } else if (it.tipo === 'presente' && it.acao === 'rosa') {
-    pedido = `${nome} acabou de te mandar um carinho na live${it.qtd > 1 ? ` (${it.qtd} de uma vez)` : ''} e você vai dançar de alegria. Agradeça do jeito do Chris, citando "${nome}" pelo nome, numa frase curta, engraçada e diferente das anteriores (pode lembrar do pai calculando quanto custou, da mãe, do Drew com inveja, da Tonya querendo pegar pra ela) e diga que vai dançar. Não diga a palavra "presente" nem o nome do item (nunca diga "rosa"). Sem etiqueta de gesto.`;
   } else if (it.tipo === 'presente') {
-    pedido = `${nome} acabou de mandar um agradecimento ${it.tamanho === 'enorme' ? 'ENORME, coisa muito valiosa' : it.tamanho === 'grande' ? 'bem grande' : 'pequeno'} pra você na live${it.qtd > 1 ? ` (${it.qtd} de uma vez)` : ''}. Agradeça citando o nome "${nome}", numa frase engraçada e diferente das anteriores (pode lembrar do seu pai calculando quanto custou, da sua mãe, do Drew com inveja, da Tonya querendo pegar pra ela...). ${it.tamanho === 'enorme' || it.tamanho === 'grande' ? 'Mostre muita empolgação.' : ''} Não diga a palavra "presente" nem o nome do item. Termine com [comemorar] ou [danca].`;
+    const n = it.valor || 1;
+    pedido = `${nome} acabou de mandar ${n === 1 ? 'um colega' : n + ' colegas'} da escola para te ajudar a enfeitar o baile (eles estão chegando agora com caixinhas de enfeite). Agradeça ${nome} pelo nome, numa frase curta, engraçada e diferente das anteriores, do jeito do Chris${n >= 30 ? ', MUITO empolgado (é muita gente ajudando!)' : ''} (pode lembrar do pai calculando quanto custou cada balão, da mãe, do Drew com inveja, da Tonya querendo levar os docinhos). Não diga a palavra "presente" nem nome de item do TikTok, não fale números. ${n >= 30 ? 'Termine com [comemorar].' : 'Sem etiqueta de gesto.'}`;
+  } else if (it.tipo === 'marco') {
+    pedido = it.festa ? `O salão do baile da escola acabou de ficar PRONTO, todo enfeitado, e começou a festa! Comemore muito, numa frase curta e empolgada do jeito do Chris, e agradeça todo mundo do chat que ajudou. Termine com [danca].`
+      : `Acabou de ficar pronto no baile: ${it.texto}. Comente isso numa frase curta, animada e engraçada, do jeito do Chris. Sem etiqueta de gesto.`;
+  } else if (it.tipo === 'chico') {
+    pedido = `O Chico, o streamer que está jogando com você, acabou de te zoar dizendo: "${String(it.texto).slice(0, 200)}". Responda ao Chico na brincadeira, numa frase curta (máx. 20 palavras), chamando ele de Chico, do jeito do Chris. Sem etiqueta de gesto.`;
   } else if (it.tipo === 'chegada') {
     pedido = `${nome} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só, chamando pelo nome. Termine com [acenar].`;
   } else {
     pedido = `Bilhete de ${nome}: "${it.texto}"`;
     if (it.danca === false) pedido += '\n(Você dançou faz pouco: dê uma desculpa engraçada pra não dançar agora, sem [danca].)';
   }
-  pedido += `\n(Agora você está andando: ${sessao.lugar}.)`;
+  pedido += `\n(Agora você está: ${sessao.lugar}${sessao.baile ? `; o salão do baile está ${sessao.baile.pct < 25 ? 'começando a ser enfeitado' : sessao.baile.pct < 60 ? 'ficando bonito' : sessao.baile.pct < 100 ? 'quase pronto' : 'pronto, em festa'}` : ''}.)`;
   if (sessao.recentes.length) pedido += `\nNão repita o começo nem as piadas destas falas recentes: ${sessao.recentes.slice(-6).map(t => '"' + t.slice(0, 60) + '"').join(' | ')}`;
   if (OPENAI_API_KEY) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini'])]) {
@@ -137,8 +150,9 @@ async function respostaIA(it) {
 // sem IA (ou se a IA falhar): frases prontas
 function respostaPronta(it, nome) {
   if (it.acao === 'torta') return sorteia([`${nome}! Torta na minha cara?! Minha mãe vai me matar por causa dessa camisa!`, `Sério, ${nome}? Agora vou ter que explicar pro meu pai por que tô cheirando a creme!`, `${nome}, se o Caruso vir isso eu nunca mais saio de casa!`]);
-  if (it.acao === 'rosa') return sorteia(AGRADECE_PRONTO)(nome) + ' Olha a dancinha!';
-  if (it.tipo === 'presente') return sorteia(AGRADECE_PRONTO)(nome) + (it.tamanho === 'pequeno' ? ' [comemorar]' : ' [danca]');
+  if (it.tipo === 'presente') return sorteia(AGRADECE_PRONTO)(nome) + sorteia([' Bora enfeitar esse baile!', ' Com essa ajuda o salão vai ficar maneiro!', ' Pega um balão aí e vem!']);
+  if (it.tipo === 'marco') return it.festa ? 'O baile tá pronto! Ficou o salão mais maneiro de 1984! Valeu, pessoal! [danca]' : sorteia([`Olha só, ${it.texto} ficou pronto! Tá ficando maneiro!`, `${it.texto} pronto! Minha mãe ia ficar orgulhosa... e meu pai ia perguntar quanto custou.`]);
+  if (it.tipo === 'chico') return sorteia(['Chico, você fala muito pra quem tá só sentado aí jogando!', 'Ô Chico, vem enfeitar também em vez de ficar rindo de mim!', 'Chico, quando eu ficar popular, você vai ver!']);
   if (it.tipo === 'chegada') return `E aí, ${nome}! Chegou bem na hora do intervalo. [acenar]`;
   const t = (it.texto || '').toLowerCase();
   for (const [re, lista] of RESPOSTAS_PRONTAS) if (re.test(t)) return sorteia(lista)(nome);
@@ -179,6 +193,17 @@ async function voz(texto, guardar = false) {
   const url = '/audio/' + id; if (guardar) cacheVoz.set(texto, url); return url;
 }
 
+// ---------------- presentes: os ajudantes entram na hora; o agradecimento vai para a fila (junta da mesma pessoa)
+function chegaAjuda(it) {
+  for (const [, so] of io.sockets.sockets) if (so.data.ok) so.emit('ajudantes', { nome: limpaNome(it.nome), foto: it.foto, n: it.valor });
+  if (it.acao !== 'torta') {
+    const ja = sessao.fila.find(x => x.tipo === 'presente' && x.acao !== 'torta' && x.nome === it.nome);
+    if (ja) { ja.valor += it.valor; ja.qtd += it.qtd; return; }
+    if (sessao.fila.filter(x => x.tipo === 'presente').length >= 6) return; // muita gente de uma vez: os ajudantes aparecem, mas ele não agradece um por um
+  }
+  enfileira({ tipo: 'presente', ...it, tamanho: it.valor >= 500 ? 'enorme' : it.valor >= 30 ? 'grande' : 'pequeno' }, true);
+  if (it.valor > 5) sessao.gratidaoChico = true;
+}
 // ---------------- fila: gera a fala (texto + voz) e manda para o aplicativo, uma de cada vez
 function enfileira(it, prioridade = false) {
   if (prioridade) { const i = sessao.fila.findIndex(x => x.tipo !== 'presente'); if (i < 0) sessao.fila.push(it); else sessao.fila.splice(i, 0, it); }
@@ -206,6 +231,7 @@ async function gera() {
       sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio, resposta0, audio0 });
       console.log('Chris:', texto, gesto ? '[' + gesto + ']' : '');
       envia();
+      if (['comentario', 'presente', 'chegada'].includes(it.tipo)) await contaParaChico(it, texto);
     }
   } catch (e) { console.log('Erro na fila:', e.message); }
   gerando = false;
@@ -225,12 +251,86 @@ setInterval(async () => {
   if (!MONOLOGO_SEG || !io.engine.clientsCount || falando || sessao.fila.length || sessao.prontos.length || gerando) return;
   if (Date.now() - sessao.ultimaFala < MONOLOGO_SEG * 1000) return;
   sessao.ultimaFala = Date.now();
-  if (!baralho.length) baralho = [...MONOLOGOS].sort(() => Math.random() - .5);
+  if (!baralho.length) baralho = [...MONOLOGOS_BAILE, ...MONOLOGOS_BAILE, ...MONOLOGOS.slice(0, 8)].sort(() => Math.random() - .5);
   const [texto, gesto] = baralho.pop();
   const audio = await voz(texto, true);
   sessao.prontos.push({ id: randomUUID(), tipo: 'monologo', nome: '', resposta: texto, gesto, audio });
   envia();
 }, 3000);
+
+// ---------------- o streamer Chico (coadjuvante: o Chris é a estrela)
+const PERSONA_CHICO = `Você é o CHICO, um streamer brasileiro novinho, de cabelo cacheado, boné virado pra trás, máscara preta, headset e moletom preto (aparece numa bolinha no canto da tela), que está jogando AO VIVO no TikTok um jogo em que o CHRIS, um garoto azarado de 13 anos de 1984, enfeita o baile da escola e conversa com o chat. O Chris é a ESTRELA do show; você é só o coadjuvante, o parceiro gente boa que dá conforto pro chat.
+O que você faz: reage ao que o Chris acabou de responder. Ri dos azares dele, zoa ele de leve, às vezes passa pano pro chat, às vezes comenta o baile ("esse salão tá ficando brabo").
+Regras:
+- UMA frase curta, no máximo 16 palavras. Fala natural de streamer brasileiro, com gíria leve ("pô", "mano", "véi"), sem palavrão.
+- VARIE o começo da frase e nunca repita o começo das suas últimas falas.
+- NÃO responda a pergunta no lugar do Chris e NÃO repita o que ele disse; só reaja.
+- Fale com o Chris ("Chris, tu é muito azarado, véi") ou com o chat, alternando.
+- NUNCA peça presente, curtida, seguir, compartilhar ou ajudantes, e NUNCA diga nome de presente nem a palavra "presente".
+- Nada de emoji. Português do Brasil.`;
+const REACOES_CHICO = [
+  'Kkkkk, Chris, tu é azarado demais, véi!', 'Chat, esse moleque não tem um dia de paz.', 'Mano, a mãe dele dá medo até em mim.', 'Kkkkk, eu não aguento o Chris.',
+  'Pô, esse salão tá ficando brabo, chat!', 'Chris, relaxa, o baile vai ser top.', 'Véi, o pai dele contaria até os confetes.', 'Rapaz, o Caruso não dá folga pra ele.',
+  'Chat, olha como ele leva a sério esses balões.', 'Kkkkk, Chris, tu vai dançar com quem, mano?',
+];
+const GRATIDAO_CHICO = [
+  'Mano, que isso! Muito obrigado de coração, Deus abençoe demais.', 'Pô, chat, sem palavras. Gratidão de verdade, que Deus te abençoe em dobro.',
+  'Caramba, que moral! Obrigado demais, tu é brabo, Deus te abençoe.', 'Aí sim! Muito obrigado, de coração. Que volte em dobro pra você.',
+  'Chat, olha isso! Muito obrigado mesmo, que Deus te dê em dobro.', 'Fiquei até sem jeito agora. Obrigadão, de coração, que Deus te abençoe.',
+];
+const pilhas = {}; const daPilha = (k, l) => { if (!pilhas[k] || !pilhas[k].length) pilhas[k] = [...l].sort(() => Math.random() - .5); return pilhas[k].pop(); };
+const comeco = (t) => String(t).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+let respostasDesdeChico = 0, ultimasChico = [], ultimoChamadoChico = 0, ultimaGratidao = 0;
+const FALA_DO_CHICO = /(chico|streamer|o de cima|da bolinha|de m[aá]scara|de bon[eé]|esse a[ií] do canto)/i;
+async function iaChico(pedido) {
+  if (!OPENAI_API_KEY) return '';
+  try {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: OPENAI_MODEL, max_tokens: 60, temperature: 1, messages: [{ role: 'system', content: PERSONA_CHICO }, { role: 'user', content: pedido }] }), signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('OpenAI ' + r.status); const j = await r.json(); return j.choices?.[0]?.message?.content?.trim() || '';
+  } catch (e) { console.log('Erro IA Chico:', e.message); return ''; }
+}
+let edgeChico = null;
+async function vozChico(texto) {
+  if (FISH_API_KEY && STREAMER_VOICE_ID) {
+    try {
+      const r = await fetch('https://api.fish.audio/v1/tts', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { Authorization: `Bearer ${FISH_API_KEY}`, 'Content-Type': 'application/json', model: FISH_MODEL },
+        body: JSON.stringify({ text: texto, reference_id: STREAMER_VOICE_ID, format: 'mp3', mp3_bitrate: 64, latency: 'balanced', normalize: true }) });
+      if (!r.ok) throw new Error('Fish ' + r.status); const b = Buffer.from(await r.arrayBuffer()); if (b.length > 500) return b;
+    } catch (e) { console.log('Erro Fish (Chico):', e.message); }
+  }
+  try {
+    if (!edgeChico) { edgeChico = new MsEdgeTTS(); await edgeChico.setMetadata(process.env.STREAMER_EDGE_VOICE || 'pt-BR-AntonioNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3); }
+    const { audioStream } = edgeChico.toStream(texto.replace(/[<>&]/g, ' '), { rate: '+8%', pitch: '+0Hz' });
+    const chunks = []; await new Promise((res, rej) => { audioStream.on('data', c => chunks.push(c)); audioStream.on('close', res); audioStream.on('end', res); audioStream.on('error', rej); setTimeout(() => rej(new Error('demorou')), 30000); });
+    const b = Buffer.concat(chunks); if (b.length > 500) return b;
+  } catch (e) { console.log('Erro voz Microsoft (Chico):', e.message); try { edgeChico?.close(); } catch { } edgeChico = null; }
+  return null;
+}
+async function falaDoChico(txt) {
+  const buf = await vozChico(txt); let audio = '';
+  if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
+  sessao.prontos.push({ id: randomUUID(), tipo: 'streamer', nome: 'Chico', resposta: txt, audio });
+  console.log('Chico:', txt); envia();
+}
+async function contaParaChico(it, respostaChris) {
+  if (!STREAMER_ON) return;
+  try {
+    // agradecimento do Chico logo depois do Chris (agrados acima de 5 moedas), no máximo 1 a cada 40 s
+    if (it.tipo === 'presente' && sessao.gratidaoChico && Date.now() - ultimaGratidao > 40e3) { sessao.gratidaoChico = false; ultimaGratidao = Date.now(); await falaDoChico(daPilha('grat', GRATIDAO_CHICO)); return; }
+    const chamaram = FALA_DO_CHICO.test(String(it.texto || '')) && Date.now() - ultimoChamadoChico > 180e3;
+    if (chamaram) { respostasDesdeChico = STREAMER_A_CADA; ultimoChamadoChico = Date.now(); }
+    if (++respostasDesdeChico < STREAMER_A_CADA) return;
+    respostasDesdeChico = 0;
+    const troca = `${it.nome ? limpaNome(it.nome) + ' disse: "' + String(it.texto || '').slice(0, 140) + '"\n' : ''}O Chris respondeu: "${String(respostaChris).slice(0, 220)}"`;
+    let txt = semPresente(await iaChico(`${troca}\n\n${ultimasChico.length ? 'Suas últimas falas (NÃO comece igual): ' + ultimasChico.map(x => '"' + x + '"').join(' / ') + '\n' : ''}Reaja agora, como o Chico, em UMA frase curta.`)).replace(/^["“]|["”]$/g, '').replace(/^\s*chico\s*:\s*/i, '').trim();
+    if (!txt || txt.length > 160 || ultimasChico.map(comeco).includes(comeco(txt))) txt = daPilha('reacao', REACOES_CHICO);
+    ultimasChico.push(txt); if (ultimasChico.length > 6) ultimasChico.shift();
+    await falaDoChico(txt);
+    // às vezes o Chris responde o Chico
+    if (Math.random() < .5) enfileira({ tipo: 'chico', nome: 'Chico', texto: txt });
+  } catch (e) { console.log('Erro Chico:', e.message); }
+}
 
 // ---------------- filtros de comentários
 function comentarioOk(nome, texto) {
@@ -287,8 +387,8 @@ async function conectar(usuario) {
     const gId = Number(d.giftId || d.gift?.id || d.giftDetails?.id || 0);
     const acao = /finger\s*heart/i.test(gNome) || gId === 5487 ? 'torta' : /ros[ae]/i.test(gNome) || gId === 5655 ? 'rosa' : 'outro';
     const gImg = d.giftDetails?.giftImage?.url?.[0] || d.giftDetails?.giftImage?.urlList?.[0] || d.gift?.image?.url_list?.[0] || d.giftPictureUrl || '';
-    console.log('Agradecimento:', nome, gNome, 'valor', valor, '→', acao);
-    enfileira({ tipo: 'presente', acao, nome, foto: foto(d.user), qtd, valor, tamanho: valor >= 500 ? 'enorme' : valor >= 30 ? 'grande' : 'pequeno', giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' }, true);
+    console.log('Ajudantes:', nome, gNome, 'valor', valor, '→', acao);
+    chegaAjuda({ acao, nome, foto: foto(d.user), qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
   });
   live.on(WebcastEvent.MEMBER, (d) => {
     if (live !== esta || Date.now() - sessao.ultimaChegada < 75e3 || sessao.fila.length || sessao.prontos.length) return;
@@ -340,7 +440,9 @@ io.on('connection', (s) => {
   s.on('falou', ({ id } = {}) => { if (id && id === falando) { falando = null; sessao.ultimaFala = Date.now(); setTimeout(envia, 700); } });
   s.on('lugar', (l) => { if (typeof l === 'string' && l.length < 30) sessao.lugar = l; });
   s.on('testeComentario', (t) => { if (!s.data.ok) return; if (typeof t === 'string' && t.trim()) enfileira({ tipo: 'comentario', nome: 'teste', texto: t.slice(0, 200) }, true); });
-  s.on('testePresente', (o) => { if (!s.data.ok) return; const acao = ['rosa', 'torta', 'outro'].includes(o && o.acao) ? o.acao : 'outro'; const g = !!(o && o.grande); enfileira({ tipo: 'presente', acao, nome: 'teste', qtd: 1, valor: g ? 100 : 1, tamanho: g ? 'grande' : 'pequeno' }, true); });
+  s.on('testePresente', (o) => { if (!s.data.ok) return; const acao = ['rosa', 'torta', 'outro'].includes(o && o.acao) ? o.acao : 'outro'; const v = Math.max(1, Math.min(50000, Number(o && o.valor) || 1)); chegaAjuda({ acao, nome: 'teste', foto: '', qtd: 1, valor: v, giftImg: '' }); });
+  s.on('progresso', (b) => { if (b && typeof b.pct === 'number') sessao.baile = { pct: b.pct, nivel: b.nivel, festa: !!b.festa }; });
+  s.on('marco', (m) => { if (!s.data.ok || !m) return; const festa = !!m.festa; if (!festa && Date.now() - sessao.ultimoMarco < 25e3) return; sessao.ultimoMarco = Date.now(); enfileira({ tipo: 'marco', nome: '', texto: String(m.nome || '').slice(0, 40), festa }, true); });
   s.on('disconnect', () => { if (!io.engine.clientsCount) { clearInterval(testeTimer); testeTimer = null; } });
 });
 
