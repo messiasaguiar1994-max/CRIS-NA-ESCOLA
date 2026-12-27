@@ -60,6 +60,7 @@ export function criaAnimador(gltf) {
     colocar(aoMeio, depois) { est.modo = 'colocar'; const a = toca('colocar', { fade: .25, loop: false }); const d = Math.min(2.6, a.getClip().duration);
       est.fim = est.tempo + d; est.meio = est.tempo + 1.2; est.aoMeio = aoMeio; est.aoTerminar = depois || andar; },
     segurar(sim) { querSegura = !!sim; },
+    ritmo(ts) { const a = est.atual && acoes[est.atual]; if (a && (est.modo === 'andar' || est.modo === 'agachado_andar')) a.timeScale = ts; else if (a && a.timeScale < 0) a.timeScale = 1; },
     get segurando() { return querSegura; },
     get livre() { return ['andar', 'parado', 'falar', 'agachado', 'agachado_andar'].includes(est.modo); },
     dancar(seg = 9) { est.modo = 'danca'; toca('danca', { fade: .3 }); acoes.danca.time = Math.random() * 3; est.fim = est.tempo + seg; est.aoTerminar = andar; },

@@ -112,7 +112,7 @@ function atualizaArea() {
 }
 
 // ---------------- teclado
-const tecla = {}; let piloto = guarda.ler('piloto', '0') === '1', ultimaTecla = performance.now();
+const tecla = {}; let piloto = guarda.ler('piloto2', '1') === '1', ultimaTecla = performance.now();
 const TECLAS = { KeyW: 'f', ArrowUp: 'f', KeyS: 't', ArrowDown: 't', KeyA: 'e', ArrowLeft: 'e', KeyD: 'd', ArrowRight: 'd' };
 addEventListener('keydown', (e) => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -127,7 +127,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (TECLAS[e.code]) tecla[TECLAS[e.code]] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tecla.abaixa = false; });
 addEventListener('blur', () => { for (const k in tecla) tecla[k] = false; });
 function ligaPiloto(sim) {
-  piloto = sim; guarda.salvar('piloto', sim ? '1' : '0');
+  piloto = sim; guarda.salvar('piloto2', sim ? '1' : '0');
   aviso(sim ? '🤖 Piloto automático ligado' : '🎮 Controle no teclado');
   ap.fase = 'escolhe'; ap.espera = 1; if (corpo && !sim) { corpo.segurar(false); if (corpo.livre) corpo.parado(); }
   if (corpo && sim && corpo.livre) corpo.andar();
@@ -143,20 +143,20 @@ let camYaw = Math.PI; // de onde a câmera olha no modo teclado
 function controleTeclado(dt) {
   if (!corpo) return;
   const modo = corpo.est.modo;
-  let ix = (tecla.d ? 1 : 0) - (tecla.e ? 1 : 0), iz = (tecla.f ? 1 : 0) - (tecla.t ? 1 : 0);
-  const movendo = ix || iz;
+  // câmera sempre de frente: W anda pra frente (vindo na direção da câmera), S anda de ré, A/D viram
+  const ix = (tecla.d ? 1 : 0) - (tecla.e ? 1 : 0), iz = (tecla.f ? 1 : 0) - (tecla.t ? 1 : 0);
+  if (ix && corpo.livre) rumo += ix * dt * 2.3;
+  const movendo = iz;
+  corpo.ritmo(iz < 0 ? -.75 : 1);
   if (!corpo.livre && modo !== 'pular') return; // dançando, levando torta, colocando enfeite
-  if (modo === 'pular') { if (movendo) passoTeclado(ix, iz, dt, VEL_ANDAR); return; }
-  if (tecla.abaixa) { corpo.agachado(!!movendo); if (movendo) passoTeclado(ix, iz, dt, VEL_AGACHADO * .9); return; }
-  if (movendo) { if (modo !== 'andar') corpo.andarJa(); passoTeclado(ix, iz, dt, VEL_ANDAR); }
+  if (modo === 'pular') { if (movendo) passoTeclado(iz, dt, VEL_ANDAR); return; }
+  if (tecla.abaixa) { corpo.agachado(!!movendo); if (movendo) passoTeclado(iz, dt, VEL_AGACHADO * .9); return; }
+  if (movendo) { if (modo !== 'andar') corpo.andarJa(); passoTeclado(iz, dt, VEL_ANDAR); }
   else if (modo === 'andar' || modo === 'agachado' || modo === 'agachado_andar') corpo.parado();
 }
-function passoTeclado(ix, iz, dt, vel) {
-  // frente = para onde a câmera olha
-  const f = [Math.sin(camYaw + Math.PI), Math.cos(camYaw + Math.PI)], d = [-f[1], f[0]];
-  let mx = f[0] * iz + d[0] * ix, mz = f[1] * iz + d[1] * ix; const L = Math.hypot(mx, mz) || 1; mx /= L; mz /= L;
-  const ang = Math.atan2(mx, mz); rumo = giraPara(rumo, ang, Math.min(1, dt * 9));
-  move(mx * vel * dt, mz * vel * dt);
+function passoTeclado(iz, dt, vel) {
+  const v = iz > 0 ? vel : -vel * .55;
+  move(Math.sin(rumo) * v * dt, Math.cos(rumo) * v * dt);
 }
 
 // ---------------- piloto automático: pega enfeite na caixa, leva e coloca; anda pelo salão
@@ -278,7 +278,7 @@ function atualizaCamera(dt, agora) {
   if (!camIni) { camPos.copy(v1); camOlha.copy(v2); camIni = true; }
   // se a câmera atual ficou atrás de uma parede, corta direto (sem atravessar)
   if (!livre(camPos.x, camPos.z)) camPos.copy(v1);
-  const k = 1 - Math.exp(-dt * (fala.ativa ? 1.6 : 2.4));
+  const k = 1 - Math.exp(-dt * (!piloto && corpo && corpo.est.modo.includes('andar') ? 4 : fala.ativa ? 1.6 : 2.4));
   const nx = camPos.x + (v1.x - camPos.x) * k, nz = camPos.z + (v1.z - camPos.z) * k;
   if (livre(nx, nz)) { camPos.x = nx; camPos.z = nz; } else { camPos.x = v1.x; camPos.z = v1.z; }
   camPos.y += (v1.y - camPos.y) * k;
@@ -308,7 +308,7 @@ function cameraAtras(dt) {
 }
 let camModoAnt = '';
 function cameraQuadro(dt, agora) {
-  const frente = piloto || emTorta || !corpo || (corpo && !corpo.livre && !['pular', 'colocar'].includes(corpo.est.modo)) || baile.festa;
+  const frente = true; // câmera sempre de frente, mostrando o rosto dele (como o Luga e o Tio Julius)
   const m = frente ? 'frente' : 'atras'; if (m !== camModoAnt) { if (m === 'atras') camYaw = rumo + Math.PI; camModoAnt = m; }
   if (frente) atualizaCamera(dt, agora); else cameraAtras(dt);
 }
