@@ -552,7 +552,7 @@ const rede = {
   terminou(it) { if (this.socket && it.id) this.socket.emit('falou', { id: it.id }); },
 };
 function estado(txt, ok) { const e = $('estado'); e.textContent = txt; e.className = ok ? 'ok vis' : 'vis'; clearTimeout(estado.t); estado.t = setTimeout(() => e.classList.remove('vis'), ok ? 5000 : 12000); }
-function recebe(it) { if (it.tipo === 'streamer' || it.tipo === 'rebate') fila.push(it); else fila.push(it); if (fila.length > 8) fila.splice(0, fila.length - 8); }
+function recebe(it) { fila.push(it); while (fila.length > 8) { const k = fila.findIndex((x) => x.acao !== 'torta' && x.tipo !== 'presente'); fila.splice(k < 0 ? 0 : k, 1); } }
 function chegamAjudantes(d) { if (!d || !ajudantesProntos()) { pendentes.push(d); return; } ajudantes.chega(d.nome || 'amigo', d.foto || '', Number(d.n) || 1); }
 const pendentes = []; const ajudantesProntos = () => !!ajudantes;
 setInterval(() => { if (ajudantes && pendentes.length) for (const d of pendentes.splice(0)) chegamAjudantes(d); }, 1000);
@@ -587,10 +587,15 @@ function testeLocal() {
   setTimeout(tick, 1500); testeTimer = setInterval(tick, 16000);
 }
 function proximaFala() {
+  // a cena da torta espera os ajudantes terminarem, e os ajudantes esperam a torta (uma cena não passa por cima da outra)
+  if (ajudantes) ajudantes.pausado = emTorta || fila.some((x) => x.acao === 'torta');
   if (fala.ativa || !fila.length || !corpo) return;
-  const it = fila[0];
+  const visitando = ajudantes && ajudantes.foco.ativo;
+  const i = fila.findIndex((x) => !(x.acao === 'torta' && visitando));
+  if (i < 0) return;
+  const it = fila[i];
   if (it.tipo !== 'streamer' && corpo.ocupado && !(baile.festa && corpo.est.modo === 'danca')) return;
-  tocaFala(fila.shift());
+  fila.splice(i, 1); tocaFala(it);
 }
 
 // ---------------- tela inicial

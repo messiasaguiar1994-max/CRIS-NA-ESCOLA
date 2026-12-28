@@ -87,10 +87,10 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
     const caixa = vaga ? miniatura(vaga, baile.texs) : new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .2), new THREE.MeshStandardMaterial({ color: sorteia(CAIXAS) }));
     cena.add(caixa);
     const sp = rotulo(it.nome, it.foto, n); cena.add(sp);
-    const hj = { o, mixer, andar, segura, caixa, sp, h, y0, maoE, maoD, nome: it.nome, foto: it.foto, n, vaga, lider, espera: atraso || 0, estado: 'entra', t: 0, yaw: 0, vel: 1.41 * h / 1.62 * 1.15,
+    const hj = { o, mixer, andar, segura, caixa, sp, h, y0, maoE, maoD, nome: it.nome, foto: it.foto, n, vaga, lider, espera: atraso || 0, estado: 'entra', t: 0, yaw: 0, vel: 1.41 * h / 1.62 * 1.6,
       rota: [...(lider ? [] : [new THREE.Vector3(10 + (Math.random() - .5) * .8, 0, 1.2)]), new THREE.Vector3(10 + (Math.random() - .5) * .5, 0, 3.1), new THREE.Vector3(10 + (Math.random() - .5) * 1.5, 0, 4.4), vaga ? vaga.em.clone() : vagaPerto],
       saida: null, acao: andar };
-    andar.timeScale = 1.15;
+    andar.timeScale = 1.6;
     o.visible = caixa.visible = sp.visible = !atraso;
     lista.push(hj); aoChegar && aoChegar(hj);
     return hj;
@@ -122,8 +122,8 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
     guardaFila();
   }
   function update(dt, camera) {
-    if (!emFesta && !visita && fila.length) comecaVisita();
-    if (foco.ativo) { foco.t += dt; if (foco.fase === 'entra' && foco.t > 2.4) { foco.fase = 'segue'; foco.t = 0; } }
+    if (!emFesta && !visita && fila.length && !api.pausado) comecaVisita();
+    if (foco.ativo) { foco.t += dt; if (foco.fase === 'entra' && foco.t > 1.7) { foco.fase = 'segue'; foco.t = 0; } }
     for (let i = lista.length - 1; i >= 0; i--) {
       const h = lista[i];
       if (h.espera > 0) { h.espera -= dt; if (h.espera <= 0) h.o.visible = h.caixa.visible = h.sp.visible = true; else continue; }
@@ -135,16 +135,16 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
         if (anda(h, h.rota[0], dt)) { h.rota.shift(); if (!h.rota.length) { h.estado = 'vira'; h.t = 0; troca(h, 'feliz'); if (h.lider && foco.h === h) { foco.fase = 'coloca'; foco.t = 0; } } }
       } else if (h.estado === 'vira') {
         comCaixa = true; vira(h, h.vaga ? h.vaga.yaw + Math.PI : 0, dt);
-        if (h.t > .5) { h.estado = 'coloca'; h.t = 0; const baixo = h.vaga && h.vaga.info.baixo; if (baixo) troca(h, 'pousar', false, 2.6, 1.4); else troca(h, 'colocar', false); h.baixo = baixo; if (h.segura) h.segura.setEffectiveWeight(0); }
+        if (h.t > .3) { h.estado = 'coloca'; h.t = 0; const baixo = h.vaga && h.vaga.info.baixo; if (baixo) troca(h, 'pousar', false, 2.6, 1.9); else troca(h, 'colocar', false, 0, 1.4); h.baixo = baixo; if (h.segura) h.segura.setEffectiveWeight(0); }
       } else if (h.estado === 'coloca') {
-        const tPoe = h.baixo ? 1.7 : 1.2;
+        const tPoe = h.baixo ? 1.25 : .86;
         comCaixa = h.t < tPoe - .05;
         if (h.t >= tPoe && !h.pos) { h.pos = true; if (h.vaga) baile.enfeita(h.vaga); baile.pontua(h.n, h.nome, h.foto); aoColocar && aoColocar(h); }
-        if (h.t > (h.baixo ? 2.9 : 2.4)) { h.estado = 'comemora'; h.t = 0; troca(h, h.lider ? 'tchau' : 'feliz'); if (h.lider && foco.h === h) { foco.fase = 'tchau'; foco.t = 0; } }
+        if (h.t > (h.baixo ? 2.1 : 1.7)) { h.estado = 'comemora'; h.t = 0; troca(h, h.lider ? 'tchau' : 'feliz'); if (h.lider && foco.h === h) { foco.fase = 'tchau'; foco.t = 0; } }
       } else if (h.estado === 'comemora') {
         if (camera) vira(h, Math.atan2(camera.position.x - h.o.position.x, camera.position.z - h.o.position.z), dt);
-        if (h.t > (h.lider ? 2.6 : 1.2)) {
-          h.estado = 'sai'; h.t = 0; troca(h, 'andar1');
+        if (h.t > (h.lider ? 1.8 : .8)) {
+          h.estado = 'sai'; h.t = 0; troca(h, 'andar1', true, 0, 1.6);
           h.saida = [new THREE.Vector3(10 + (Math.random() - .5), 0, 4.2), new THREE.Vector3(10 + (Math.random() - .5) * .6, 0, 2.9), new THREE.Vector3(10, 0, 1.0), new THREE.Vector3(10 + (Math.random() < .5 ? -1 : 1) * (5 + Math.random() * 5), 0, (Math.random() - .5) * 1.4)];
           if (h.lider && visita && visita.lider === h) { visita = null; foco.ativo = false; foco.h = null; }
         }
@@ -171,9 +171,11 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
     const ult = fila[fila.length - 1]; if (ult && ult.nome === nome) ult.n += n; else fila.push({ nome, foto, n });
     guardaFila();
   }
-  return {
+  const api = {
+    pausado: false,
     chega, update, lista, fila, foco,
     festa(on) { emFesta = on; },
     get esperando() { return fila.reduce((s, x) => s + x.n, 0); },
   };
+  return api;
 }
