@@ -233,7 +233,7 @@ function candidata(m, out, olha) {
   const close = fala.ativa;
   switch (m) {
     case 'segue': out.copy(p).addScaledVector(f, -3.3).addScaledVector(s, .8 * lado); out.y = 1.85; olha.copy(p).addScaledVector(f, 1.6); olha.y = 1.25; break;
-    case 'frente': { const ch = alturaCabeca(); const caido = ch < 1.1; out.copy(p).addScaledVector(f, caido ? 2.9 : close ? 2.7 : 3.5).addScaledVector(s, .15 * lado); out.y = caido ? Math.max(.8, ch + .45) : ch + (close ? .2 : .4); olha.copy(p); olha.y = caido ? Math.max(.25, ch - .1) : ch - (close ? .35 : .55); break; }
+    case 'frente': { const ch = alturaCabeca(); const caido = ch < 1.1; out.copy(p).addScaledVector(f, caido ? 3.2 : close ? 3.6 : 4.4).addScaledVector(s, .15 * lado); out.y = caido ? Math.max(.9, ch + .5) : ch + (close ? .45 : .7); olha.copy(p); olha.y = caido ? Math.max(.25, ch - .1) : ch - (close ? .5 : .7); break; }
     case 'lado': out.copy(p).addScaledVector(s, 3.0 * lado).addScaledVector(f, .7); out.y = 1.4; olha.copy(p).addScaledVector(f, .3); olha.y = 1.1; break;
     case 'alto': out.copy(p).addScaledVector(f, -2.8).addScaledVector(s, 1.3 * lado); out.y = areaAtual === 'patio' ? 3.2 : 2.4; olha.copy(p).addScaledVector(f, .8); olha.y = .9; break;
     case 'baixo': if (areaAtual === 'sala') return candidata('frente', out, olha); out.copy(p).addScaledVector(f, 2.6).addScaledVector(s, .8 * lado); out.y = .45; olha.copy(p); olha.y = 1.35; break;
@@ -322,17 +322,17 @@ function cameraAjudante(dt, foco) {
   const h = foco.h, p = h.o.position, yaw = h.yaw, f = [Math.sin(yaw), Math.cos(yaw)];
   const cabecaY = h.h * .93;
   if (foco.fase === 'entra') { if (foco.t < .05 || !foco.cam) foco.cam = new THREE.Vector3(10, 0, 0); foco.cam.set(10.6, cabecaY + .15, 5.6); _cp.copy(foco.cam); _co.set(p.x, cabecaY - .1, p.z); }
-  else if (foco.fase === 'segue') { _cp.set(p.x + f[0] * 2.8, cabecaY + .55, p.z + f[1] * 2.8); _co.set(p.x, cabecaY - .45, p.z); }
+  else if (foco.fase === 'segue') { _cp.set(p.x + f[0] * 3.4, cabecaY + .8, p.z + f[1] * 3.4); _co.set(p.x, cabecaY - .55, p.z); }
   else if (foco.fase === 'coloca') {
     const v = h.vaga; const alvo = v ? (v.tipo === 'varal' ? new THREE.Vector3(p.x, 2.7, v.pos.z) : v.pos) : p;
     const ay = v && v.tipo !== 'varal' ? alvo.y + (v.tipo === 'baloes' ? 1.3 : v.tipo === 'cortina' ? 1.3 : v.tipo === 'ursinho' ? .35 : v.tipo === 'holofote' ? .4 : .05) : alvo.y;
     // de lado e um pouco atrás dele, mostrando ele e o enfeite
     const s = [f[1], -f[0]];
-    _cp.set(p.x - f[0] * 2.3 + s[0] * 1.3, Math.max(1.5, Math.min(2.6, ay + .4)), p.z - f[1] * 2.3 + s[1] * 1.3);
+    _cp.set(p.x - f[0] * 2.9 + s[0] * 1.5, Math.max(1.5, Math.min(2.6, ay + .4)), p.z - f[1] * 2.3 + s[1] * 1.3);
     _co.set((p.x + alvo.x) / 2, (cabecaY * .6 + ay * .4), (p.z + alvo.z) / 2);
   } else { // tchau: de frente, perto
     const c = _cp.copy(camera.position); const dir = Math.atan2(c.x - p.x, c.z - p.z);
-    _cp.set(p.x + Math.sin(dir) * 1.7, cabecaY + .05, p.z + Math.cos(dir) * 1.7); _co.set(p.x, cabecaY - .15, p.z);
+    _cp.set(p.x + Math.sin(dir) * 2.6, cabecaY + .2, p.z + Math.cos(dir) * 2.6); _co.set(p.x, cabecaY - .35, p.z);
   }
   // dentro do refeitório (ou do corredor, na entrada)
   const ref = p.z > 1.9;
@@ -342,7 +342,7 @@ function cameraAjudante(dt, foco) {
   const k = 1 - Math.exp(-dt * (foco.fase === 'entra' ? 6 : foco.fase === 'segue' ? 3 : 2.4));
   camPos.lerp(_cp, k); camOlha.lerp(_co, 1 - Math.exp(-dt * 4));
   camera.position.copy(camPos); camera.lookAt(camOlha);
-  ajustaFov(foco.fase === 'entra' ? 30 : foco.fase === 'tchau' ? 40 : 52, dt);
+  ajustaFov(foco.fase === 'entra' ? 32 : foco.fase === 'tchau' ? 46 : 54, dt);
   chris.visible = camera.position.distanceTo(new THREE.Vector3(chris.position.x, camera.position.y, chris.position.z)) > .6;
 }
 function ajustaFov(alvo, dt) { const f = camera.fov + (alvo - camera.fov) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(f - camera.fov) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
@@ -641,7 +641,7 @@ function posBilhete() {
   const b = $('bilhete');
   const esconde = !!(ajudantes && ajudantes.foco.ativo && (ajudantes.foco.fase === 'entra' || ajudantes.foco.fase === 'tchau'));
   b.classList.toggle('oculto', esconde);
-  if (!b.classList.contains('vis')) return;
+  return; // balão fica parado embaixo da tela
   const hy = corpo && corpo.est.modo.startsWith('agachado') ? 1.35 : 1.82;
   cabeca.set(chris.position.x, hy, chris.position.z).project(camera);
   const w = palco.clientWidth, h = palco.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight;

@@ -56,7 +56,7 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
     }
     r.n++;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: r.tex, transparent: true, depthWrite: false, depthTest: false }));
-    sp.scale.set(.5, .5 * 300 / 256, 1); sp.renderOrder = 5; sp.userData.chave = chave;
+    sp.scale.set(.36, .36 * 300 / 256, 1); sp.renderOrder = 5; sp.userData.chave = chave;
     return sp;
   }
   function soltaRotulo(sp) { cena.remove(sp); sp.material.dispose(); const r = rotulos.get(sp.userData.chave); if (r && --r.n <= 0) { r.tex.dispose(); rotulos.delete(sp.userData.chave); } }
@@ -158,7 +158,7 @@ export function criaAjudantes({ cena, gAluno, gChris, baile, fotoUrl, aoChegar, 
       if (h.segura) h.segura.setEffectiveWeight(comCaixa && (h.estado === 'entra' || h.estado === 'vira') ? 20 : 0);
       h.caixa.visible = comCaixa;
       if (comCaixa && h.maoE && h.maoD) { h.o.updateMatrixWorld(true); h.maoE.getWorldPosition(_a); h.maoD.getWorldPosition(_b); h.caixa.position.copy(_a).add(_b).multiplyScalar(.5); h.caixa.position.y += .08; h.caixa.rotation.y = h.yaw; }
-      h.sp.position.set(h.o.position.x, h.h + .42, h.o.position.z);
+      h.sp.position.set(h.o.position.x, h.h + .3, h.o.position.z);
       if (camera) { const d = camera.position.distanceTo(h.sp.position); const perto = foco.h === h ? 1.0 : 1.6; h.sp.material.opacity = Math.max(0, Math.min(1, (d - perto) / 1.2)); h.sp.visible = h.sp.material.opacity > .02; h.o.visible = foco.h === h || camera.position.distanceTo(_a.copy(h.o.position).setY(camera.position.y)) > .55; }
     }
     if (emFesta && visita) { visita = null; foco.ativo = false; foco.h = null; }
