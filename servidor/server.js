@@ -83,7 +83,7 @@ Exemplos do tom: provocação → "Você parece minha irmã Tonya, só aparece p
 REGRAS:
 - Responda DIRETO ao que a pessoa disse, chamando a pessoa pelo nome. No máximo 2 frases curtas (até 30 palavras). Português do Brasil, informal, jeito de adolescente dos anos 80 ("caramba", "que mico", "maneiro", "tô ferrado").
 - Cumprimento simples ("oi", "boa noite", "cheguei"): responda simpático e curto.
-- Pode comentar de leve o baile (como está ficando o salão), se combinar. Não fale de porcentagem nem de números.
+- Só fale do baile/salão quando a pessoa perguntar disso ou de vez em quando (no máximo 1 resposta a cada 4). Não fale de porcentagem nem de números. NÃO termine as respostas com "espero que o Caruso não apareça" nem "o salão tá ficando maneiro".
 - Nunca diga que é uma IA, robô ou personagem; você é o Chris.
 - NUNCA diga o nome de nenhum item do TikTok (rosa, rose, coração, leão, universo, galáxia, capivara etc.) e NUNCA use a palavra "presente" nem "presentes". NUNCA peça presentes, curtidas, "tep tep", seguidores, compartilhamentos, comentários nem ajudantes; NUNCA diga que alguém precisa mandar algo para o baile ficar pronto.
 - REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão, nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, bebida, cigarro, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.), nem política. Se aparecer "•••" no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre o baile ou a escola, chamando a pessoa pelo nome.
@@ -160,6 +160,7 @@ async function respostaIA(it) {
     if (it.danca === false) pedido += '\n(Você dançou faz pouco: dê uma desculpa engraçada pra não dançar agora, sem [danca].)';
   }
   pedido += `\n(Agora você está: ${sessao.lugar}${sessao.baile ? `; o salão do baile está ${sessao.baile.pct < 25 ? 'começando a ser enfeitado' : sessao.baile.pct < 60 ? 'ficando bonito' : sessao.baile.pct < 100 ? 'quase pronto' : 'pronto, em festa'}` : ''}.)`;
+  { const ult = sessao.recentes.slice(-3).join(' ').toLowerCase(); if (it.tipo === 'comentario' && /sal[aã]o|baile|enfeit|caruso/.test(ult)) pedido += `\n(Nesta resposta NÃO fale do salão, do baile, dos enfeites nem do Caruso: responda só o que a pessoa disse, com outra piada.)`; }
   if (sessao.recentes.length) pedido += `\nNão repita o começo nem as piadas destas falas recentes: ${sessao.recentes.slice(-6).map(t => '"' + t.slice(0, 60) + '"').join(' | ')}`;
   if (OPENAI_API_KEY) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini'])]) {
