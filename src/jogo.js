@@ -646,12 +646,12 @@ function posBilhete() {
   const b = $('bilhete');
   const esconde = !!(ajudantes && ajudantes.foco.ativo && (ajudantes.foco.fase === 'entra' || ajudantes.foco.fase === 'tchau'));
   b.classList.toggle('oculto', esconde);
-  return; // balão fica parado embaixo da tela
+  if (!b.classList.contains('vis')) return;
   const hy = corpo && corpo.est.modo.startsWith('agachado') ? 1.35 : 1.82;
   cabeca.set(chris.position.x, hy, chris.position.z).project(camera);
   const w = palco.clientWidth, h = palco.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight;
   let x = (cabeca.x * .5 + .5) * w, y = (-cabeca.y * .5 + .5) * h - 14;
-  const topo = h * .2 + bh; y = Math.max(topo, Math.min(h * .62, y));
+  const topo = w * .5 + bh; y = Math.max(topo, Math.min(h * .62, y));
   x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, x));
   b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px';
 }

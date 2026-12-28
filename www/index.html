@@ -28,18 +28,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0f;font-family:sy
 #st-nome b{color:#ff3b3b;font-size:.6em;margin-right:.35em;align-self:center;animation:pisca 1.4s infinite}
 @keyframes pisca{50%{opacity:.2}}
 /* legenda (estilo "Desejos dos espectadores") */
-#desejos{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--u)*10.5);z-index:4;display:flex;flex-wrap:nowrap;align-items:center;gap:calc(var(--u)*1.2);pointer-events:none;white-space:nowrap}
+#desejos{position:absolute;left:calc(var(--u)*2.5);top:calc(var(--u)*24);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*1);pointer-events:none;white-space:nowrap}
 #desejos .tt{display:none}
 #desejos .d{display:flex;align-items:center;gap:calc(var(--u)*1);background:rgba(0,0,0,.34);border-radius:calc(var(--u)*3);padding:calc(var(--u)*.7) calc(var(--u)*1.8) calc(var(--u)*.7) calc(var(--u)*.8);color:#fff;font:800 calc(var(--u)*2.6) system-ui;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 #desejos img{width:calc(var(--u)*6);height:calc(var(--u)*6);object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 /* comentário em cima da cabeça */
-#bilhete{position:absolute;bottom:calc(var(--u)*17)!important;top:auto!important;left:50%!important;width:calc(var(--u)*70);transform:translate(-50%,0) scale(.6);opacity:0;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s;z-index:3;pointer-events:none;box-sizing:border-box;
+#bilhete{position:absolute;top:30%;left:50%;width:calc(var(--u)*64);transform:translate(-50%,-100%) scale(.6);opacity:0;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s;z-index:3;pointer-events:none;box-sizing:border-box;
 background:#fffdf3 repeating-linear-gradient(#fffdf3 0 calc(var(--u)*4.8),#b9d3ee calc(var(--u)*4.8) calc(var(--u)*5));border:calc(var(--u)*.7) solid #151515;border-radius:calc(var(--u)*3.6);box-shadow:calc(var(--u)*.7) calc(var(--u)*.9) 0 rgba(0,0,0,.35);padding:calc(var(--u)*1.8) calc(var(--u)*2.4)}
-#bilhete::after{display:none;content:"";position:absolute;left:50%;bottom:calc(var(--u)*-3.8);margin-left:calc(var(--u)*-2.4);border:calc(var(--u)*2.4) solid transparent;border-top:calc(var(--u)*3.1) solid #151515;border-bottom:0}
-#bilhete.vis{transform:translate(-50%,0) scale(1);opacity:1}
+#bilhete::after{content:"";position:absolute;left:50%;bottom:calc(var(--u)*-3.8);margin-left:calc(var(--u)*-2.4);border:calc(var(--u)*2.4) solid transparent;border-top:calc(var(--u)*3.1) solid #151515;border-bottom:0}
+#bilhete.vis{transform:translate(-50%,-100%) scale(1);opacity:1}
 #bilhete.oculto{opacity:0!important}
-#acao{position:absolute;left:50%;top:24%;transform:translate(-50%,0) scale(.7);opacity:0;transition:all .35s cubic-bezier(.2,1.4,.4,1);z-index:5;pointer-events:none;display:flex;align-items:center;gap:calc(var(--u)*1.6);background:rgba(20,10,40,.78);border:calc(var(--u)*.5) solid #ffcf3f;border-radius:99px;padding:calc(var(--u)*1) calc(var(--u)*3) calc(var(--u)*1) calc(var(--u)*1.4);color:#fff;font:800 calc(var(--u)*3.3) system-ui;white-space:nowrap;max-width:92%;box-shadow:0 0 calc(var(--u)*2) rgba(255,207,63,.5)}
-#acao.vis{opacity:1;transform:translate(-50%,0) scale(1)}
+#acao{position:absolute;right:calc(var(--u)*2);top:calc(var(--u)*40);transform:scale(.7);transform-origin:100% 50%;opacity:0;transition:all .35s cubic-bezier(.2,1.4,.4,1);z-index:5;pointer-events:none;display:flex;align-items:center;gap:calc(var(--u)*1.6);background:rgba(20,10,40,.78);border:calc(var(--u)*.5) solid #ffcf3f;border-radius:99px;padding:calc(var(--u)*1) calc(var(--u)*3) calc(var(--u)*1) calc(var(--u)*1.4);color:#fff;font:800 calc(var(--u)*2.7) system-ui;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 calc(var(--u)*2) rgba(255,207,63,.5)}
+#acao.vis{opacity:1;transform:scale(1)}
 #acao .em{font-size:1.6em}#acao b{color:#ffe066}
 #bilhete .lin{display:flex;align-items:center;gap:calc(var(--u)*2.2)}
 #bilhete .av{width:calc(var(--u)*9);height:calc(var(--u)*9);border-radius:50%;object-fit:cover;flex:none;border:calc(var(--u)*.7) solid #2b2b2b;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*5)}
@@ -124,5 +124,5 @@ background:#fffdf3 repeating-linear-gradient(#fffdf3 0 calc(var(--u)*4.8),#b9d3e
 </div></div>
 <script src="config.js"></script>
 <script src="lib/socket.io.min.js"></script>
-<script src="jogo.bundle.js?v=5"></script>
+<script src="jogo.bundle.js?v=7"></script>
 </body></html>
