@@ -125,7 +125,7 @@ async function respostaIA(it) {
   } else if (it.tipo === 'chegada') {
     pedido = `${nome} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só, chamando pelo nome. Termine com [acenar].`;
   } else {
-    pedido = `Bilhete de ${nome}: "${it.texto}"`;
+    pedido = `O colega ${nome} comentou: "${it.texto}"\nResponda chamando ele pelo nome "${nome}" (nunca de "bilhete").`;
     if (it.danca === false) pedido += '\n(Você dançou faz pouco: dê uma desculpa engraçada pra não dançar agora, sem [danca].)';
   }
   pedido += `\n(Agora você está: ${sessao.lugar}${sessao.baile ? `; o salão do baile está ${sessao.baile.pct < 25 ? 'começando a ser enfeitado' : sessao.baile.pct < 60 ? 'ficando bonito' : sessao.baile.pct < 100 ? 'quase pronto' : 'pronto, em festa'}` : ''}.)`;
