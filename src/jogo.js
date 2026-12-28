@@ -350,6 +350,7 @@ function ajustaFov(alvo, dt) { const f = camera.fov + (alvo - camera.fov) * (1 -
 // "Fulano colocou um ursinho de pelúcia!"
 let acaoT = null;
 function mostraAcao(nome, vaga, n) {
+  return; // o usuário pediu para tirar o aviso "Fulano colocou..."
   if (!vaga) return; const e = $('acao'); const i = vaga.info;
   e.innerHTML = `<span class="em">${i.em}</span><span><b>${esc(String(nome || '').slice(0, 18))}</b> colocou ${esc(i.nome)}!</span>`;
   e.classList.remove('vis'); void e.offsetWidth; e.classList.add('vis'); clearTimeout(acaoT); acaoT = setTimeout(() => e.classList.remove('vis'), 3200);
