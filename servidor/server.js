@@ -86,7 +86,9 @@ REGRAS:
 - Pode comentar de leve o baile (como está ficando o salão), se combinar. Não fale de porcentagem nem de números.
 - Nunca diga que é uma IA, robô ou personagem; você é o Chris.
 - NUNCA diga o nome de nenhum item do TikTok (rosa, rose, coração, leão, universo, galáxia, capivara etc.) e NUNCA use a palavra "presente" nem "presentes". NUNCA peça presentes, curtidas, "tep tep", seguidores, compartilhamentos, comentários nem ajudantes; NUNCA diga que alguém precisa mandar algo para o baile ficar pronto.
-- Sem palavrões, sem ofensas, sem assuntos de adulto, drogas, violência de verdade, política ou religião: se vierem com isso, desvie com uma piada leve sobre a escola.
+- REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão, nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, bebida, cigarro, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.), nem política. Se aparecer "•••" no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre o baile ou a escola, chamando a pessoa pelo nome.
+- NUNCA mande "oi", "salve", abraço ou beijo para outra pessoa que não seja quem comentou, e NUNCA repita nomes de terceiros que o chat pede para você falar (o pessoal junta nomes para formar palavrões). Nesses pedidos, recuse com bom humor dizendo que tem muito engraçadinho na live querendo te fazer passar mico.
+- NUNCA explique a piada e NUNCA termine com moral ou conselho.
 - Não fale de cor de pele nem de raça.
 - Não comece duas respostas seguidas do mesmo jeito.
 GESTO: se combinar MUITO, termine a resposta com UMA etiqueta entre colchetes: [acenar] (cumprimento/tchau), [ombros] (sei lá/não sei), [cintura] (imitando a mãe ou bravo), [facepalm] (vergonha, mico, não acredito), [susto] (Caruso, medo, susto), [pensar] (pergunta difícil, prova, lição), [danca] (pediram pra dançar, música, festa), [comemorar] (notícia boa, vitória), [apontar] (falando de alguém ou "você"). Se nenhum combinar, não coloque etiqueta.`;
@@ -96,6 +98,34 @@ const sessao = { baile: null, ultimoMarco: 0, fila: [], prontos: [], recentes: [
 const sorteia = (a) => a[Math.floor(Math.random() * a.length)];
 const limpaNome = (n) => String(n || 'amigo').replace(/[_\.]+/g, ' ').replace(/\d{3,}/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 24).replace(/(^|\s)\p{Ll}/gu, (c) => c.toUpperCase()) || 'amigo';
 
+const normSeg = (t) => ' ' + String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|sexy|femboy\w*|futanari|hentai|tarad\w*|putaria|baseado|roub\w*|assalt\w*|sequestr\w*|matar|matou|mataram|matei|mata lo|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*) /;
+const RE_INOCENTE = / (passar\w*|passaro\w*|ave|aves|pombo\w*|gaivota\w*|garca\w*|jornal|jornais|pacote\w*|vento|ventania) | (matar|matou|mataram|matei) (a |o )?(fome|saudade|sede|tempo|aula|trabalho|serviço|servico)/;
+const arriscado = (t) => { const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
+// ---------------- regras do TikTok (iguais às do Tio Julius)
+const DESVIOS = [
+  'esse assunto eu nem comento, que eu tô aqui é pra enfeitar o baile!',
+  'vixe, pula essa! Me ajuda com esse balão aqui que é melhor.',
+  'se minha mãe me ouve falando disso, eu não vou nem pro baile!',
+  'misericórdia, deixa isso pra lá! Bora pendurar essas bandeirinhas.',
+  'não, não, isso aí não é comigo! O meu negócio hoje é o baile.',
+  'ih, essa eu não ouvi! A música do baile tá alta demais.',
+];
+function tarja(t) { t = String(t || ''); if (!t || !arriscado(t)) return t; return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => RE_PROIBIDO.test(' ' + normSeg(w).trim() + ' ') ? '•••' : w); }
+const seguraFala = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
+// pedido de salve/oi para outra pessoa: recusa pronta (não lê o nome pedido, que pode ser pegadinha)
+const RE_SALVE = /\b(salve|salv[ãa]o|oi|ol[áa]|al[ôo]|abra[çc]o|beij[oã]o?|beijinho)\s+(pr[ao]s?|para|pr[ao]|ao?s?|à)\s+(?!(mim|eu|voc[eê]|vc|tu|tod[oa]s?|todo mundo|galera|geral|chat|live|chris)(?![\wÀ-ú]))\S/i;
+const RECUSA_SALVE = [
+  (n) => `Hahaha, desculpa, ${n}, mas não posso mandar oi nem salve. Tá cheio de engraçadinho na live querendo me fazer passar mico!`,
+  (n) => `Ah, ${n}, salve eu não mando mais! Da última vez, o Caruso inventou um nome e a escola inteira riu de mim.`,
+  (n) => `Boa tentativa, ${n}! Mas salve pra outra pessoa eu não mando. Se minha mãe escuta eu falando besteira, eu tô ferrado.`,
+  (n) => `${n}, eu até queria, mas salve aqui é só pra quem tá comentando. Então: salve pra você!`,
+  (n) => `Olha, ${n}, tem uns gaiatos que juntam os nomes pra eu falar besteira. Salve pros outros, não mando não!`,
+  (n) => `${n}, salve é que nem a mesada do meu pai: não sai pra qualquer um... ainda mais com tanto gaiato no chat.`,
+];
+let baralhoSalve = [];
+function recusaSalve(nome) { if (!baralhoSalve.length) baralhoSalve = RECUSA_SALVE.map((_, k) => k).sort(() => Math.random() - .5); return RECUSA_SALVE[baralhoSalve.pop()](limpaNome(nome)); }
+// nunca fala nome de outra pessoa que não seja quem comentou (o pessoal junta nomes pra formar palavrão)
 function tiraGesto(t) {
   let gesto = null;
   t = String(t || '').replace(/\[([a-zà-ú]+)\]/gi, (_m, g) => { g = g.toLowerCase().replace('ç', 'c'); if (GESTOS.includes(g)) gesto = g; return ''; });
@@ -125,7 +155,8 @@ async function respostaIA(it) {
   } else if (it.tipo === 'chegada') {
     pedido = `${nome} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só, chamando pelo nome. Termine com [acenar].`;
   } else {
-    pedido = `O colega ${nome} comentou: "${it.texto}"\nResponda chamando ele pelo nome "${nome}" (nunca de "bilhete").`;
+    pedido = `O colega ${nome} comentou: "${tarja(it.texto)}"\nResponda chamando ele pelo nome "${nome}" (nunca de "bilhete").`;
+    if (arriscado(it.texto)) pedido += `\n(ATENÇÃO: esse comentário toca em assunto proibido pelas regras do TikTok. NÃO repita nenhuma palavra dele, NÃO cite o assunto e NÃO entre na brincadeira. Desconverse com uma piada inocente sobre o baile, chamando ${nome} pelo nome.)`;
     if (it.danca === false) pedido += '\n(Você dançou faz pouco: dê uma desculpa engraçada pra não dançar agora, sem [danca].)';
   }
   pedido += `\n(Agora você está: ${sessao.lugar}${sessao.baile ? `; o salão do baile está ${sessao.baile.pct < 25 ? 'começando a ser enfeitado' : sessao.baile.pct < 60 ? 'ficando bonito' : sessao.baile.pct < 100 ? 'quase pronto' : 'pronto, em festa'}` : ''}.)`;
@@ -218,9 +249,10 @@ async function gera() {
   try {
     while (sessao.fila.length && sessao.prontos.length < 2) {
       const it = sessao.fila.shift();
-      const bruto = await respostaIA(it);
+      const bruto = it.pedidoSalve ? recusaSalve(it.nome) : await respostaIA(it);
       let { texto, gesto } = tiraGesto(bruto);
       texto = semPresente(texto);
+      if (['comentario', 'chegada', 'monologo', 'chico'].includes(it.tipo) && !it.pedidoSalve) { const s2 = seguraFala(texto, it.nome); if (s2 !== texto) { console.log('  (resposta trocada por desvio: tinha assunto proibido)'); texto = s2; } }
       if (!texto) continue;
       sessao.recentes.push(texto); if (sessao.recentes.length > 10) sessao.recentes.shift();
       if (gesto === 'danca') { if (Date.now() - sessao.ultimaDanca < 45e3) gesto = 'comemorar'; else sessao.ultimaDanca = Date.now(); }
@@ -228,7 +260,7 @@ async function gera() {
       // torta: antes ele começa a dar boas-vindas e é interrompido no meio da frase
       let resposta0 = '', audio0 = '';
       if (it.acao === 'torta') { const n = limpaNome(it.nome); resposta0 = sorteia([`Oi, ${n}! Seja bem-vindo! Como você está? Tudo bem com você?`, `E aí, ${n}! Que bom te ver aqui na escola! Como foi o seu dia?`, `Olha só, ${n}! Seja muito bem-vindo! Como você está hoje?`]); audio0 = await voz(resposta0, true); }
-      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: it.nome, foto: it.foto || '', texto: it.texto || '', giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio, resposta0, audio0 });
+      sessao.prontos.push({ id: randomUUID(), tipo: it.tipo, acao: it.acao || '', nome: tarja(it.nome), foto: it.foto || '', texto: it.textoTela || tarja(it.texto || ''), giftImg: it.giftImg || '', qtd: it.qtd || 1, valor: it.valor || 0, resposta: texto, gesto, audio, resposta0, audio0 });
       console.log('Chris:', texto, gesto ? '[' + gesto + ']' : '');
       envia();
       if (['comentario', 'presente', 'chegada'].includes(it.tipo)) await contaParaChico(it, texto);
@@ -371,6 +403,7 @@ async function conectar(usuario) {
     if (!comentarioOk(nome, texto)) return;
     if (sessao.fila.filter(i => i.nome === nome).length >= 2) return; // no máximo 2 esperando por pessoa
     const it = { tipo: 'comentario', nome, foto: foto(d.user), texto: texto.slice(0, 200) };
+    if (RE_SALVE.test(texto)) { it.pedidoSalve = true; it.textoTela = 'pediu um salve pra alguém 👋'; console.log('  (pedido de salve/oi pra outra pessoa: recusa pronta)'); }
     if (/dan[cç]|dance|rebola/i.test(texto) && Date.now() - sessao.ultimaDanca < 45e3) it.danca = false;
     enfileira(it);
   });

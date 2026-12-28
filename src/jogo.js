@@ -233,7 +233,7 @@ function candidata(m, out, olha) {
   const close = fala.ativa;
   switch (m) {
     case 'segue': out.copy(p).addScaledVector(f, -3.3).addScaledVector(s, .8 * lado); out.y = 1.85; olha.copy(p).addScaledVector(f, 1.6); olha.y = 1.25; break;
-    case 'frente': { const ch = alturaCabeca(); const caido = ch < 1.1; out.copy(p).addScaledVector(f, caido ? 3.2 : close ? 3.6 : 4.4).addScaledVector(s, .15 * lado); out.y = caido ? Math.max(.9, ch + .5) : ch + (close ? .45 : .7); olha.copy(p); olha.y = caido ? Math.max(.25, ch - .1) : ch - (close ? .5 : .7); break; }
+    case 'frente': { const ch = alturaCabeca(); const caido = ch < 1.1; out.copy(p).addScaledVector(f, caido ? 3.2 : close ? 3.6 : 4.4).addScaledVector(s, .15 * lado); out.y = caido ? Math.max(.9, ch + .5) : ch + (close ? .45 : .7); olha.copy(p); olha.y = caido ? Math.max(.25, ch - .1) : ch - (close ? .1 : .2); break; }
     case 'lado': out.copy(p).addScaledVector(s, 3.0 * lado).addScaledVector(f, .7); out.y = 1.4; olha.copy(p).addScaledVector(f, .3); olha.y = 1.1; break;
     case 'alto': out.copy(p).addScaledVector(f, -2.8).addScaledVector(s, 1.3 * lado); out.y = areaAtual === 'patio' ? 3.2 : 2.4; olha.copy(p).addScaledVector(f, .8); olha.y = .9; break;
     case 'baixo': if (areaAtual === 'sala') return candidata('frente', out, olha); out.copy(p).addScaledVector(f, 2.6).addScaledVector(s, .8 * lado); out.y = .45; olha.copy(p); olha.y = 1.35; break;
@@ -647,10 +647,10 @@ function posBilhete() {
   const esconde = !!(ajudantes && ajudantes.foco.ativo && (ajudantes.foco.fase === 'entra' || ajudantes.foco.fase === 'tchau'));
   b.classList.toggle('oculto', esconde);
   if (!b.classList.contains('vis')) return;
-  const hy = corpo && corpo.est.modo.startsWith('agachado') ? 1.35 : 1.82;
+  const hy = corpo && corpo.est.modo.startsWith('agachado') ? 1.6 : 2.12; // bem acima da cabeça, sem tampar a testa
   cabeca.set(chris.position.x, hy, chris.position.z).project(camera);
   const w = palco.clientWidth, h = palco.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight;
-  let x = (cabeca.x * .5 + .5) * w, y = (-cabeca.y * .5 + .5) * h - 14;
+  let x = (cabeca.x * .5 + .5) * w, y = (-cabeca.y * .5 + .5) * h - w * .05;
   const topo = w * .5 + bh; y = Math.max(topo, Math.min(h * .62, y));
   x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, x));
   b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px';
