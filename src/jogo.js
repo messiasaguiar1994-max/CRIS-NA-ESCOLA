@@ -82,7 +82,7 @@ carrega('modelos/chris.glb').then(async (g) => {
   try {
     const [gA, gZ, mo1, mo2] = await Promise.all([carrega('modelos/aluno.glb'), carrega('modelos/zelador.glb').catch(() => null), carrega('modelos/mochila.glb').catch(() => null), carrega('modelos/mochila2.glb').catch(() => null)]);
     npcs = criaNPCs(cena, gA, gChrisLimpo, [mo1, mo2].filter(Boolean).map((x) => x.scene), gZ, { semRefeitorio: true });
-    ajudantes = criaAjudantes({ cena, gAluno: gA, gChris: gChrisLimpo, baile, fotoUrl });
+    ajudantes = criaAjudantes({ cena, gAluno: gA, gChris: gChrisLimpo, baile, fotoUrl, aoColocar: (h) => { if (ajudantes.foco.h === h || !ajudantes.foco.ativo) mostraAcao(h.nome, h.vaga, h.n); } });
   } catch (e) { console.warn('alunos', e); }
 }).catch((e) => { $('carregando').textContent = 'Não consegui abrir o personagem: ' + e.message; });
 
@@ -137,7 +137,7 @@ const andandoTeclado = () => tecla.f || tecla.t || tecla.e || tecla.d;
 function enfeitaAqui() {
   if (!corpo || !corpo.livre || baile.festa) return;
   const s = baile.reserva(chris.position); if (!s) return;
-  corpo.segurar(false); corpo.colocar(() => { baile.enfeita(s); baile.pontua(1, 'Chris', ''); }, () => (andandoTeclado() ? corpo.andarJa() : corpo.parado()));
+  corpo.segurar(false); corpo.colocar(() => { baile.enfeita(s); baile.pontua(1, 'Chris', ''); mostraAcao('Chris', s); }, () => (andandoTeclado() ? corpo.andarJa() : corpo.parado()), s.info.baixo);
 }
 let camYaw = Math.PI; // de onde a câmera olha no modo teclado
 function controleTeclado(dt) {
@@ -196,7 +196,7 @@ function pilotoAuto(dt) {
   }
   if (ap.fase === 'pega') { ap.t += dt; if (ap.t < 1.1) return; ap.vaga = baile.reserva(new THREE.Vector3(7 + Math.random() * 8, 0, 4 + Math.random() * 8)); if (!ap.vaga) { ap.fase = 'escolhe'; ap.espera = 5; return; } corpo.segurar(true); ap.fase = 'leva'; ap.rota = [ap.vaga.em.clone()]; corpo.andar(); return; }
   if (ap.fase === 'leva') { ap.fase = 'vira'; ap.t = 0; corpo.parado(); return; }
-  if (ap.fase === 'vira') { ap.t += dt; rumo = giraPara(rumo, ap.vaga.yaw, Math.min(1, dt * 6)); if (ap.t < .5) return; const s = ap.vaga; corpo.segurar(false); corpo.colocar(() => { baile.enfeita(s); baile.pontua(1, 'Chris', ''); }, () => corpo.parado()); ap.fase = 'escolhe'; ap.espera = 1.5 + Math.random() * 3; }
+  if (ap.fase === 'vira') { ap.t += dt; rumo = giraPara(rumo, ap.vaga.yaw + Math.PI, Math.min(1, dt * 6)); if (ap.t < .5) return; const s = ap.vaga; corpo.segurar(false); corpo.colocar(() => { baile.enfeita(s); baile.pontua(1, 'Chris', ''); if (!(ajudantes && ajudantes.foco.ativo)) mostraAcao('Chris', s); }, () => corpo.parado(), s.info.baixo); ap.fase = 'escolhe'; ap.espera = 1.5 + Math.random() * 3; }
 }
 function anda(dt) {
   if (!corpo) return;
@@ -310,7 +310,49 @@ let camModoAnt = '';
 function cameraQuadro(dt, agora) {
   const frente = true; // câmera sempre de frente, mostrando o rosto dele (como o Luga e o Tio Julius)
   const m = frente ? 'frente' : 'atras'; if (m !== camModoAnt) { if (m === 'atras') camYaw = rumo + Math.PI; camModoAnt = m; }
+  if (ajudantes && ajudantes.foco.ativo && ajudantes.foco.h) { cameraAjudante(dt, ajudantes.foco); camVoltou = 0; return; }
+  chris.visible = true; ajustaFov(56, dt);
   if (frente) atualizaCamera(dt, agora); else cameraAtras(dt);
+}
+
+// câmera acompanhando o ajudante: zoom quando ele entra, segue, mostra ele colocando o enfeite e zoom no tchau
+let camVoltou = 0;
+const _cp = new THREE.Vector3(), _co = new THREE.Vector3();
+function cameraAjudante(dt, foco) {
+  const h = foco.h, p = h.o.position, yaw = h.yaw, f = [Math.sin(yaw), Math.cos(yaw)];
+  const cabecaY = h.h * .93;
+  if (foco.fase === 'entra') { if (foco.t < .05 || !foco.cam) foco.cam = new THREE.Vector3(10, 0, 0); foco.cam.set(10.6, cabecaY + .15, 5.6); _cp.copy(foco.cam); _co.set(p.x, cabecaY - .1, p.z); }
+  else if (foco.fase === 'segue') { _cp.set(p.x + f[0] * 2.8, cabecaY + .55, p.z + f[1] * 2.8); _co.set(p.x, cabecaY - .45, p.z); }
+  else if (foco.fase === 'coloca') {
+    const v = h.vaga; const alvo = v ? (v.tipo === 'varal' ? new THREE.Vector3(p.x, 2.7, v.pos.z) : v.pos) : p;
+    const ay = v && v.tipo !== 'varal' ? alvo.y + (v.tipo === 'baloes' ? 1.3 : v.tipo === 'cortina' ? 1.3 : v.tipo === 'ursinho' ? .35 : v.tipo === 'holofote' ? .4 : .05) : alvo.y;
+    // de lado e um pouco atrás dele, mostrando ele e o enfeite
+    const s = [f[1], -f[0]];
+    _cp.set(p.x - f[0] * 2.3 + s[0] * 1.3, Math.max(1.5, Math.min(2.6, ay + .4)), p.z - f[1] * 2.3 + s[1] * 1.3);
+    _co.set((p.x + alvo.x) / 2, (cabecaY * .6 + ay * .4), (p.z + alvo.z) / 2);
+  } else { // tchau: de frente, perto
+    const c = _cp.copy(camera.position); const dir = Math.atan2(c.x - p.x, c.z - p.z);
+    _cp.set(p.x + Math.sin(dir) * 1.7, cabecaY + .05, p.z + Math.cos(dir) * 1.7); _co.set(p.x, cabecaY - .15, p.z);
+  }
+  // dentro do refeitório (ou do corredor, na entrada)
+  const ref = p.z > 1.9;
+  if (ref) { _cp.x = Math.max(4.4, Math.min(17.6, _cp.x)); _cp.z = Math.max(2.3, Math.min(13.7, _cp.z)); }
+  else { _cp.x = Math.max(-19, Math.min(19, _cp.x)); _cp.z = Math.max(-1.8, Math.min(1.8, _cp.z)); }
+  _cp.y = Math.min(3.0, _cp.y);
+  const k = 1 - Math.exp(-dt * (foco.fase === 'entra' ? 6 : foco.fase === 'segue' ? 3 : 2.4));
+  camPos.lerp(_cp, k); camOlha.lerp(_co, 1 - Math.exp(-dt * 4));
+  camera.position.copy(camPos); camera.lookAt(camOlha);
+  ajustaFov(foco.fase === 'entra' ? 30 : foco.fase === 'tchau' ? 40 : 52, dt);
+  chris.visible = camera.position.distanceTo(new THREE.Vector3(chris.position.x, camera.position.y, chris.position.z)) > .6;
+}
+function ajustaFov(alvo, dt) { const f = camera.fov + (alvo - camera.fov) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(f - camera.fov) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }
+
+// "Fulano colocou um ursinho de pelúcia!"
+let acaoT = null;
+function mostraAcao(nome, vaga, n) {
+  if (!vaga) return; const e = $('acao'); const i = vaga.info;
+  e.innerHTML = `<span class="em">${i.em}</span><span><b>${esc(String(nome || '').slice(0, 18))}</b> colocou ${esc(i.nome)}!</span>`;
+  e.classList.remove('vis'); void e.offsetWidth; e.classList.add('vis'); clearTimeout(acaoT); acaoT = setTimeout(() => e.classList.remove('vis'), 3200);
 }
 
 // ---------------- textos na tela
@@ -596,7 +638,10 @@ if (QS.get('auto') === '1') setTimeout(() => iniciar(QS.get('teste') === '1'), 3
 // bilhete acompanha a cabeça do Chris na tela
 const cabeca = new THREE.Vector3();
 function posBilhete() {
-  const b = $('bilhete'); if (!b.classList.contains('vis')) return;
+  const b = $('bilhete');
+  const esconde = !!(ajudantes && ajudantes.foco.ativo && (ajudantes.foco.fase === 'entra' || ajudantes.foco.fase === 'tchau'));
+  b.classList.toggle('oculto', esconde);
+  if (!b.classList.contains('vis')) return;
   const hy = corpo && corpo.est.modo.startsWith('agachado') ? 1.35 : 1.82;
   cabeca.set(chris.position.x, hy, chris.position.z).project(camera);
   const w = palco.clientWidth, h = palco.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight;

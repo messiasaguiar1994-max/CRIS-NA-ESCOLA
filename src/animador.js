@@ -57,8 +57,11 @@ export function criaAnimador(gltf) {
     andarJa(nome = 'andar1') { if (est.modo === 'andar' && est.andar === nome) return; est.modo = 'andar'; est.andar = nome; toca(nome, { fade: .25 }); est.trocaAndar = 1e9; },
     agachado(andando) { const n = andando ? 'agachado_andar' : 'agachado'; if (est.modo === n) return; est.modo = n; toca(n, { fade: .25 }); },
     pular(depois) { est.modo = 'pular'; const a = toca('pular', { fade: .1, loop: false }); est.fim = est.tempo + a.getClip().duration - .08; est.aoTerminar = depois || andar; },
-    colocar(aoMeio, depois) { est.modo = 'colocar'; const a = toca('colocar', { fade: .25, loop: false }); const d = Math.min(2.6, a.getClip().duration);
-      est.fim = est.tempo + d; est.meio = est.tempo + 1.2; est.aoMeio = aoMeio; est.aoTerminar = depois || andar; },
+    colocar(aoMeio, depois, baixo) {
+      est.modo = 'colocar';
+      if (baixo && acoes.pousar) { const a = toca('pousar', { fade: .25, loop: false }); a.time = 2.6; a.timeScale = 1.4; est.fim = est.tempo + 2.9; est.meio = est.tempo + 1.7; }
+      else { const a = toca('colocar', { fade: .25, loop: false }); a.timeScale = 1; const d = Math.min(2.6, a.getClip().duration); est.fim = est.tempo + d; est.meio = est.tempo + 1.2; }
+      est.aoMeio = aoMeio; est.aoTerminar = depois || andar; },
     segurar(sim) { querSegura = !!sim; },
     ritmo(ts) { const a = est.atual && acoes[est.atual]; if (a && (est.modo === 'andar' || est.modo === 'agachado_andar')) a.timeScale = ts; else if (a && a.timeScale < 0) a.timeScale = 1; },
     get segurando() { return querSegura; },
